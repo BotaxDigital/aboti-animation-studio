@@ -1,7 +1,7 @@
 // All five locations in one scene at different x offsets, plus per-frame animation.
 import * as THREE from 'three';
 import {
-  MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
+  paintTex, MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
   signBoard, banner, plankWalk, farHouse, ground, waterMat, skyDome, cloud, textTex, rng, facade, drawBrick,
 } from './kit.js';
 import {makeCharacter} from './char.js';
@@ -92,6 +92,7 @@ export function buildWorld() {
   {
     const X = LOC[0];
     const water = ground(70, 70, waterMat(), 0.32); water.position.x = X; water.position.z = -12; root.add(water);
+    anim.push((t) => water.material.userData.flow(t));
     anim.push((t) => { water.material.map.offset.set(t * 0.012, t * 0.02); });
     // broken houses, tilted and sunk
     const h1 = house({color: '#b8a88a', seed: 101, body: 4}); h1.position.set(X - 6, -0.9, -6); h1.rotation.set(0.05, 0.35, 0.16); root.add(h1);
@@ -291,7 +292,14 @@ export function buildWorld() {
       root.add(M(B(0.2, 0.16, 1.2), MAT.woodDark, [x, 3.5, 3.2]));
     }
     // falling sand-water stream + mound
-    const stream = M(C(0.22, 0.34, 1, 12), toon('#d9b97e'), [X - 0.3, 0, 3.2], [0, 0, 0], {hull: 0, edges: true, lw: 1.6, thresh: 80});
+    const streamTex = paintTex('#d9b97e', {seed: 160, w: 256, h: 512, wear: 0.3, draw: (g, w, h, r) => {
+      for (let i = 0; i < 70; i++) { const x = r() * w; g.fillStyle = `rgba(${r() > 0.5 ? '250,235,200' : '140,105,60'},${0.2 + r() * 0.3})`; g.fillRect(x, 0, 2 + r() * 8, h); } // falling streaks
+      for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(120,90,50,0.4)'; g.fillRect(r() * w, r() * h, 2, 3); }
+    }});
+    streamTex.repeat.set(2, 1);
+    const stream = M(C(0.22, 0.34, 1, 28), toon('#fff', {map: streamTex, bump: streamTex, bumpScale: 2}), [X - 0.3, 0, 3.2], [0, 0, 0], {hull: 0, edges: true, lw: 1.6, thresh: 80});
+    const grains = []; { const rg = rng(161);
+      for (let i = 0; i < 40; i++) { const gr = new THREE.Mesh(new THREE.IcosahedronGeometry(0.018 + rg() * 0.02, 0), toon(rg() > 0.5 ? '#d9b97e' : '#c09a5e')); gr.userData = {a: rg() * 6.28, v: 0.6 + rg() * 0.8, ph: rg()}; root.add(gr); grains.push(gr); } }
     root.add(stream);
     const mound = M(new THREE.ConeGeometry(1.5, 0.9, 20), MAT.sand, [X - 0.3, 0, 3.1], [0, 0, 0], {hull: 0.02, edges: false});
     root.add(mound);
@@ -308,7 +316,9 @@ export function buildWorld() {
       sand.scale.y = lvl; sand.position.y = lvl / 2;
       mound.position.y = lvl + 0.4; mound.scale.setScalar(0.6 + 0.4 * k);
       const top = 2.95, bot = lvl + 0.75; stream.scale.y = top - bot; stream.position.y = (top + bot) / 2;
-      stream.material.map && (stream.material.map.offset.y = -t);
+      streamTex.offset.y = t * 1.6; // sand pours down
+      for (const gr of grains) { const u = (t * gr.userData.v + gr.userData.ph) % 1; const rr = 0.3 + u * 0.7;
+        gr.position.set(X - 0.3 + Math.cos(gr.userData.a) * rr, bot - 0.35 + Math.sin(u * Math.PI) * 0.35, 3.2 + Math.sin(gr.userData.a) * rr); }
     });
     // foreground barrel near lens
     const fb = barrel(153); fb.position.set(X - 4.0, 0, 5.2); root.add(fb);

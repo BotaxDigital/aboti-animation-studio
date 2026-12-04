@@ -1,7 +1,7 @@
 // Street props for realism: wagon, fences, telegraph line, sacks, wheelbarrow, ladder, buckets, tools, grass, puddles, stones.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {M, B, C, MAT, toon, painted, paintTex, rng, ink, INK, drawWood} from './kit.js';
+import {M, B, C, MAT, toon, painted, paintTex, textTex, rng, ink, INK, drawWood} from './kit.js';
 import {LineSegments2} from 'three/examples/jsm/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import {LineMaterial} from 'three/examples/jsm/lines/LineMaterial.js';
@@ -39,15 +39,37 @@ export function wagon(seed = 1, load = true) {
   return g;
 }
 
-let _sackMat;
+let _sackMat, _ropeMat, _stampMat;
+// burlap sand sack: rounded, slumped body, gathered neck tied with rope, stencilled "PASIR"
 export function sack(seed, pos = [0, 0, 0]) {
-  _sackMat ||= painted('#c8b089', 830, [1, 1], (gg, w, h, r) => { for (let i = 0; i < 400; i++) { gg.fillStyle = 'rgba(90,70,40,0.2)'; gg.fillRect(r() * w, r() * h, 3, 1); } }, 0.6);
-  const geo = new THREE.SphereGeometry(0.28, 12, 8);
+  _sackMat ||= MAT.burlap;
+  _ropeMat ||= painted('#8a7350', 831, [4, 1], (gg, w, h) => { gg.strokeStyle = 'rgba(50,35,20,0.5)'; gg.lineWidth = 3; for (let x = -h; x < w; x += 10) { gg.beginPath(); gg.moveTo(x, h); gg.lineTo(x + h, 0); gg.stroke(); } }, 0.3);
+  const geo = new THREE.SphereGeometry(0.28, 32, 24);
   const p = geo.attributes.position; const r = rng(seed);
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setXYZ(i, p.getX(i) * (1 + (r() - 0.5) * 0.08), y * 1.15 + (y < 0 ? 0.03 : 0), p.getZ(i) * 0.75); }
+  const bumps = [0, 1, 2, 3].map(() => [r() * 6.28, (r() - 0.5) * 1.2, 0.03 + r() * 0.03]);
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const a = Math.atan2(z, x), el = Math.asin(Math.max(-1, Math.min(1, y / 0.28)));
+    let k = 1; for (const [ba, be, bs] of bumps) k += bs * Math.exp(-((a - ba) ** 2 + (el - be) ** 2) * 6); // lumpy contents
+    const sag = y < 0 ? 1 + (-y / 0.28) * 0.12 : 1 - (y / 0.28) * 0.18;                                    // heavier at the bottom
+    p.setXYZ(i, x * k * sag, y * 1.15 + (y < 0 ? 0.03 : 0) - (y < -0.2 ? (y + 0.2) * 0.6 : 0), z * k * sag * 0.78);
+  }
   geo.computeVertexNormals();
   const m = M(geo, _sackMat, [pos[0], pos[1] + 0.3, pos[2]], [0, r() * 3, (r() - 0.5) * 0.3], {hull: 0.018, edges: false});
-  m.add(M(C(0.08, 0.11, 0.12, 8), _sackMat, [0, 0.36, 0], [0, 0, 0], {hull: 0.01, edges: false}));
+  const neck = new THREE.LatheGeometry([[0.1, 0], [0.06, 0.06], [0.05, 0.1], [0.08, 0.15], [0.07, 0.19], [0.0, 0.2]].map(([a, b]) => new THREE.Vector2(a, b)), 14);
+  m.add(M(neck, _sackMat, [0, 0.3, 0], [0, 0, 0], {hull: 0.008, edges: false}));               // gathered cloth
+  m.add(M(new THREE.TorusGeometry(0.058, 0.014, 6, 16), _ropeMat, [0, 0.38, 0], [Math.PI / 2, 0, 0], {hull: 0.005, edges: false})); // tie
+  m.add(M(C(0.008, 0.008, 0.12, 5), _ropeMat, [0.06, 0.33, 0.03], [0.3, 0, 0.5], {hull: 0.004, edges: false}));                   // loose end
+  if (!_stampMat) { // stencilled letters only (transparent canvas), worn by the weave
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(80,50,32,0.8)'; g.font = 'bold 72px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PASIR', 128, 70);
+    g.globalCompositeOperation = 'destination-out'; const rr = rng(833);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + rr() * 0.6})`; g.fillRect(rr() * 256, rr() * 128, 2 + rr() * 3, 1.5); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    _stampMat = new THREE.MeshToonMaterial({map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2});
+  }
+  const stamp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), _stampMat);
+  stamp.position.set(0, -0.02, 0.255); stamp.rotation.x = -0.1; m.add(stamp);
   return m;
 }
 
@@ -161,14 +183,20 @@ export function puddle(seed, x, z, s = 1, sky = '#9fb9c6') {
 }
 
 export function stones(seed, cx, cz, n = 10, spread = 2) {
-  const r = rng(seed); const geos = [];
-  for (let i = 0; i < n; i++) {
-    const s = 0.05 + r() * 0.12; const gg = new THREE.DodecahedronGeometry(s, 0); gg.scale(1, 0.6, 0.9);
-    gg.translate(cx + (r() - 0.5) * spread * 2, s * 0.3, cz + (r() - 0.5) * spread); geos.push(gg);
-  }
-  const m = new THREE.Mesh(mergeGeometries(geos), toon('#9b8f80'));
-  ink(m, {hull: 0.012, edges: false});
-  return m;
+  const r = rng(seed); const g = new THREE.Group();
+  const cols = ['#6f665c', '#857a6c', '#5b544e', '#94886f'];
+  cols.forEach((col, ci) => {
+    const geos = [];
+    for (let i = ci; i < n; i += cols.length) {
+      const s = 0.04 + r() * 0.1; const gg = new THREE.IcosahedronGeometry(s, 1);
+      const pp = gg.attributes.position; for (let k = 0; k < pp.count; k++) { const f = 0.85 + r() * 0.3; pp.setXYZ(k, pp.getX(k) * f, pp.getY(k) * f, pp.getZ(k) * f); }
+      gg.scale(1, 0.55, 0.85); gg.rotateY(r() * 3); gg.translate(cx + (r() - 0.5) * spread * 2, s * 0.15, cz + (r() - 0.5) * spread); geos.push(gg);
+    }
+    if (!geos.length) return;
+    const geo = mergeGeometries(geos); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, toon(col)); ink(m, {hull: 0.01, edges: false}); g.add(m);
+  });
+  return g;
 }
 
 // wheel ruts along a street (dark strips slightly above the ground)

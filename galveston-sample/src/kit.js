@@ -64,10 +64,33 @@ export function toon(color, opts = {}) {
   return new THREE.MeshToonMaterial({
     color: opts.map ? 0xffffff : color, map: opts.map || null, gradientMap: GRAD,
     transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.side ?? THREE.FrontSide,
+    bumpMap: opts.bump || null, bumpScale: opts.bumpScale ?? 1,
   });
 }
-export const painted = (color, seed, rep = [1, 1], draw, wear = 1) =>
-  toon(color, {map: paintTex(color, {seed, rep, draw, wear})});
+// Surface relief: the painted canvas itself is the bump map (grooves, gaps, grain and chips are darker = recessed),
+// unless a separate height texture is given (bricks: mortar is light in colour but recessed).
+export const painted = (color, seed, rep = [1, 1], draw, wear = 1, {bump, bumpScale = 3, w = 512} = {}) => {
+  const map = paintTex(color, {seed, rep, draw, wear, w, h: w});
+  return toon(color, {map, bump: bump || map, bumpScale});
+};
+export function heightTex(draw, {seed = 1, w = 512, h = 512, rep = [1, 1]} = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); draw(g, w, h, rng(seed));
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]);
+  return t;
+}
+const brickHeight = (g, w, h, r) => { // mortar lines recessed, brick faces slightly uneven
+  const bh = 22, bw = 52; g.fillStyle = '#555';
+  for (let row = 0, y = 0; y < h; row++, y += bh) {
+    g.fillRect(0, y, w, 3);
+    for (let x = (row % 2) * -bw / 2; x < w; x += bw) { g.fillRect(x, y, 3, bh); g.fillStyle = `rgba(0,0,0,${r() * 0.12})`; g.fillRect(x + 4, y + 4, bw - 8, bh - 8); g.fillStyle = '#555'; }
+  }
+};
+export const drawBurlap = (g, w, h, r) => { // woven jute
+  for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(80,60,35,${0.1 + r() * 0.12})`; g.fillRect(0, y, w, 1.5); }
+  for (let x = 0; x < w; x += 4) { g.fillStyle = `rgba(80,60,35,${0.08 + r() * 0.1})`; g.fillRect(x, 0, 1.5, h); }
+  for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? '230,210,170' : '90,70,40'},0.35)`; g.lineWidth = 1; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 18, y + (r() - 0.5) * 18); g.stroke(); } // loose fibres
+};
 
 // common texture painters
 export const drawSiding = (g, w, h, r) => {
@@ -193,17 +216,21 @@ export const C = (rt, rb, h, n = 16) => new THREE.CylinderGeometry(rt, rb, h, n)
 // ---------- shared materials ----------
 export const MAT = {};
 export function initMats() {
-  MAT.wood = painted('#9c7452', 11, [1, 1], drawWood);
+  MAT.wood = painted('#9c7452', 11, [1, 1], drawWood, 1, {w: 1024});
   MAT.woodDark = painted('#7a5236', 12, [1, 1], drawWood);
-  MAT.timber = painted('#a88358', 13, [1, 1], drawWood);
-  MAT.iron = painted('#4d4a52', 14, [1, 1], null, 0.6);
-  MAT.brick = painted('#a4553f', 15, [0.5, 0.5], drawBrick);
-  MAT.stone = painted('#cdbfa6', 16, [0.4, 0.4], drawBrick, 1.4);
-  MAT.mud = toon('#fff', {map: paintTex('#8f7658', {seed: 17, w: 1024, h: 1024, rep: [0.11, 0.11], draw: drawRoad, wear: 1.5})});
+  MAT.timber = painted('#a88358', 13, [1, 1], drawWood, 1, {w: 1024});
+  MAT.iron = painted('#4d4a52', 14, [1, 1], (g, w, h, r) => { // cast iron: rust blooms and pitting
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${130 + r() * 40},${60 + r() * 20},30,${0.1 + r() * 0.2})`; g.beginPath(); g.ellipse(r() * w, r() * h, 4 + r() * 30, 3 + r() * 18, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(20,18,22,0.35)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
+  }, 0.6, {bumpScale: 2});
+  MAT.brick = painted('#a4553f', 15, [0.5, 0.5], drawBrick, 1, {bump: heightTex(brickHeight, {seed: 15, rep: [0.5, 0.5]}), bumpScale: 4});
+  MAT.stone = painted('#cdbfa6', 16, [0.4, 0.4], drawBrick, 1.4, {bump: heightTex(brickHeight, {seed: 16, rep: [0.4, 0.4]}), bumpScale: 4});
+  { const mt = paintTex('#8f7658', {seed: 17, w: 1024, h: 1024, rep: [0.11, 0.11], draw: drawRoad, wear: 1.5}); MAT.mud = toon('#fff', {map: mt, bump: mt, bumpScale: 2}); }
   MAT.sand = painted('#e2c48c', 18, [0.15, 0.15], (g, w, h, r) => {
     for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(150,110,60,${0.15 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 2, 2); }
-  }, 0.6);
-  MAT.roof = painted('#5e4f50', 19, [0.6, 0.6], drawShingles);
+  }, 0.6, {bumpScale: 1.5});
+  MAT.burlap = painted('#c4a97c', 23, [2, 2], drawBurlap, 0.5, {bumpScale: 3});
+  MAT.roof = painted('#5e4f50', 19, [0.6, 0.6], drawShingles, 1, {bumpScale: 4});
   MAT.cream = painted('#efe3c8', 20, [0.5, 0.5]);
   MAT.interior = new THREE.MeshBasicMaterial({map: paintTex('#5b3b30', {seed: 21, draw: (g, w, h) => {
     const gr = g.createRadialGradient(w * 0.6, h * 0.4, 5, w * 0.6, h * 0.4, w * 0.6);
@@ -345,13 +372,24 @@ export function house({w = 3.4, h = 5.2, gable = 1.6, color = '#c9b48a', seed = 
 // Threaded jackscrew: base, screw (scaled by lift), cap. Returns {group, setH}
 export function jackscrew(h0 = 0.45) {
   const g = new THREE.Group();
-  const thread = paintTex('#6e6a73', {seed: 31, w: 64, h: 256, wear: 0.2, draw: (gg, w, h) => { for (let y = 0; y < h; y += 16) { gg.fillStyle = 'rgba(30,25,30,0.6)'; gg.fillRect(0, y, w, 5); } }});
-  g.add(M(C(0.16, 0.22, 0.22, 12), MAT.iron, [0, 0.11, 0]));
-  const screw = M(C(0.07, 0.07, 1, 12), toon('#fff', {map: thread}), [0, 0, 0], [0, 0, 0], {hull: 0.012});
+  // helical thread: diagonal dark grooves with a bright crest, so it reads as a real screw
+  const thread = paintTex('#77737c', {seed: 31, w: 128, h: 256, wear: 0.3, draw: (gg, w, h) => {
+    gg.save(); gg.transform(1, -0.12, 0, 1, 0, 0);
+    for (let y = -40; y < h + 40; y += 16) { gg.fillStyle = 'rgba(25,20,25,0.7)'; gg.fillRect(0, y, w, 6); gg.fillStyle = 'rgba(235,230,225,0.35)'; gg.fillRect(0, y + 8, w, 2); }
+    gg.restore(); const rr = rng(32); for (let i = 0; i < 25; i++) { gg.fillStyle = "rgba(140,70,35,0.25)"; gg.fillRect(rr() * w, rr() * h, 8, 3); }
+  }});
+  const base = M(C(0.14, 0.24, 0.22, 16), MAT.iron, [0, 0.11, 0]);
+  g.add(base);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(M(B(0.035, 0.18, 0.12), MAT.iron, [Math.cos(a) * 0.19, 0.09, Math.sin(a) * 0.19], [0, -a, 0.35 * 0], {hull: 0.006, lw: 1.4})); } // casting ribs
+  g.add(M(C(0.25, 0.25, 0.03, 16), MAT.iron, [0, 0.015, 0], [0, 0, 0], {hull: 0.008, lw: 1.6})); // foot flange
+  const screw = M(C(0.07, 0.07, 1, 20), toon('#fff', {map: thread, bump: thread, bumpScale: 3}), [0, 0, 0], [0, 0, 0], {hull: 0.012, thresh: 80});
   g.add(screw);
-  const cap = M(C(0.14, 0.11, 0.12, 12), MAT.iron, [0, 0, 0]);
-  const bar = M(C(0.025, 0.025, 0.7, 6), MAT.iron, [0, 0, 0], [0, 0, Math.PI / 2], {hull: 0.01});
-  cap.add(bar); bar.position.set(0, -0.02, 0);
+  const cap = M(C(0.15, 0.12, 0.12, 16), MAT.iron, [0, 0, 0]);
+  cap.add(M(B(0.15, 0.08, 0.15), MAT.iron, [0, 0.1, 0], [0, Math.PI / 4, 0], {hull: 0.008, lw: 1.6})); // square head
+  cap.add(M(C(0.17, 0.17, 0.025, 16), MAT.iron, [0, 0.15, 0], [0, 0, 0], {hull: 0.006, lw: 1.4}));   // bearing plate
+  const bar = M(C(0.022, 0.022, 0.8, 8), MAT.iron, [0, 0, 0], [0, 0, Math.PI / 2], {hull: 0.01});
+  for (const sx of [-1, 1]) bar.add(M(new THREE.SphereGeometry(0.035, 8, 6), MAT.iron, [0, sx * 0.4, 0], [0, 0, 0], {hull: 0.006, edges: false}));
+  cap.add(bar); bar.position.set(0, 0.1, 0);
   g.add(cap);
   const setH = (hh, spin = 0) => {
     const top = 0.22 + hh;
@@ -388,9 +426,16 @@ export function barrel(seed = 1) {
 }
 
 export function crate(label, {s = 0.9, seed = 5, bg = '#c09a68'} = {}) {
-  const side = painted(bg, seed, [1, 1], drawPlanks);
+  const side = painted(bg, seed, [1, 1], (g, w, h, r) => { drawPlanks(g, w, h, r); drawWood(g, w, h, r); }, 1.2, {bumpScale: 3});
   const front = label ? toon('#fff', {map: textTex(label, {w: 512, h: 512, bg, size: 150, seed, border: true})}) : side;
-  return M(B(s, s, s), [side, side, side, side, front, side], [0, s / 2, 0]);
+  const box = M(B(s, s, s), [side, side, side, side, front, side], [0, s / 2, 0]);
+  const e = s / 2 + 0.008, k = 0.16 * s;
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { // iron corner brackets
+    box.add(M(B(k, k, 0.012), MAT.iron, [x * (e - k / 2), y * (e - k / 2), z * e], [0, 0, 0], {hull: 0, lw: 1.2}));
+    box.add(M(B(0.012, k, k), MAT.iron, [x * e, y * (e - k / 2), z * (e - k / 2)], [0, 0, 0], {hull: 0, lw: 1.2}));
+  }
+  for (const y of [-1, 1]) for (const x of [-0.25, 0.25]) box.add(M(new THREE.SphereGeometry(0.012, 6, 4), MAT.iron, [x * s, y * s * 0.36, e + 0.004], [0, 0, 0], false)); // nail heads
+  return box;
 }
 
 export function lampPost() {
@@ -473,7 +518,9 @@ export function waterMat() {
     }
   }});
   t.repeat.set(0.12, 0.12);
-  return toon('#fff', {map: t});
+  const m = toon('#fff', {map: t, bump: t, bumpScale: 1.5});
+  m.userData.flow = (time) => { t.offset.set(time * 0.006, time * 0.011); };
+  return m;
 }
 
 // Sky dome with a vertical gradient (colours set per location)
