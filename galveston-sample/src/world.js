@@ -11,18 +11,18 @@ import {CUTS, TOTAL, S, wordTime, ramp, ease} from './timing.js';
 export const SHOT_T = [0, CUTS[2], CUTS[5], CUTS[7], CUTS[9], TOTAL];
 export const SHOT_LOC = [0, 2, 3, 4, 1];
 // 1915 storm at the seawall: 0 = calm, 1 = full storm
-export const STORM = {key: '#a7b0b8', ki: 0.55, sky: '#4a535c', skyBot: '#7c858a', fog: '#6e777b', hemiS: '#8d979c', hemiG: '#3d3a37', hi: 0.95, near: 8, far: 48};
+export const STORM = {key: '#c9d2da', ki: 0.95, sky: '#5f7381', skyBot: '#9fb0b8', fog: '#8d9aa0', hemiS: '#b3c0c6', hemiG: '#5a5248', hi: 1.15, near: 10, far: 60};
 export const stormK = (t) => ramp(t, S[10].start - 0.6, S[10].start + 1.6) * (1 - ramp(t, S[11].end + 0.3, S[12].start + 1.2));
 
 export const LOC = [0, 40, 80, 120, 160];
 
 // light / fog / sky per location (shot index)
 export const LOOK = [
-  {key: '#e9dcc8', ki: 1.6, sky: '#7d8a92', skyBot: '#cfc9bb', fog: '#aeb0aa', hemiS: '#b8c2c6', hemiG: '#6b5a48', hi: 1.1, near: 18, far: 80},
-  {key: '#ffe2b8', ki: 2.3, sky: '#9cb8c6', skyBot: '#f1e4c6', fog: '#e6dcc4', hemiS: '#dfe6e6', hemiG: '#7a6048', hi: 1.15, near: 25, far: 95},
-  {key: '#ffdcae', ki: 2.4, sky: '#97b6c8', skyBot: '#f3e2c0', fog: '#e9dbbd', hemiS: '#e2e7e4', hemiG: '#7d6049', hi: 1.15, near: 28, far: 100},
-  {key: '#ffd8a4', ki: 2.4, sky: '#8fb0c6', skyBot: '#f4dfba', fog: '#eadab9', hemiS: '#e2e6e2', hemiG: '#7d6049', hi: 1.15, near: 35, far: 120},
-  {key: '#ffe0b0', ki: 2.4, sky: '#94b8cc', skyBot: '#f5e6c6', fog: '#ece0c2', hemiS: '#e4e9e6', hemiG: '#806450', hi: 1.15, near: 28, far: 100},
+  {key: '#fff0d6', ki: 2.5, sky: '#5f9fd0', skyBot: '#dcebf2', fog: '#d4e2e8', hemiS: '#dcebf2', hemiG: '#8a6c50', hi: 1.25, near: 30, far: 120},
+  {key: '#fff0d0', ki: 2.8, sky: '#4f9ad6', skyBot: '#e2f0f6', fog: '#d8e8ee', hemiS: '#e6f0f2', hemiG: '#90704f', hi: 1.25, near: 35, far: 140},
+  {key: '#ffecc8', ki: 2.8, sky: '#539cd4', skyBot: '#e4eff2', fog: '#dae6ea', hemiS: '#e8eff0', hemiG: '#8f6e50', hi: 1.25, near: 38, far: 140},
+  {key: '#ffeac2', ki: 2.8, sky: '#4d98d2', skyBot: '#e2edf0', fog: '#d8e4e8', hemiS: '#e8eeee', hemiG: '#8f6e50', hi: 1.25, near: 45, far: 160},
+  {key: '#fff0d0', ki: 2.8, sky: '#4f9ad6', skyBot: '#e2f0f6', fog: '#d8e8ee', hemiS: '#e6f0f2', hemiG: '#90704f', hi: 1.25, near: 38, far: 140},
 ];
 
 // world point + normal of a surface on an object (object's current pose)
@@ -253,7 +253,7 @@ export function buildWorld() {
       {o: {hat: 'none', jacket: '#e9c9c0', jacket2: '#c99a8f', seed: 231, hair: '#3a2a22', tie: '#f1e6cf', prop: 'parasol', action: 'parasol', speed: 0.8}, p: [X - 2.0, 6.6], walkTo: [X + 1.2, 6.2], leave: -0.6},
       {o: {hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 232, speed: 0.8}, p: [X - 1.4, 6.8], walkTo: [X + 1.8, 6.4], leave: -0.5},
       {o: {hat: 'none', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 233, scale: 0.62, prop: 'spade', action: 'dig'}, p: [X + 0.4, 5.6], leave: -1.5},
-      {o: {hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 234, hatColor: '#6a5440', prop: 'rod', action: 'fish'}, p: [X + 5.6, 10.6], leave: -3.0},
+      {o: {hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 234, hatColor: '#6a5440', prop: 'rod', action: 'fish'}, p: [X + 6.5, 7.6], leave: -3.0},
       {o: {hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 235, action: 'wave'}, p: [X - 3.0, 7.6], leave: 0.2},
     ].map((b) => { const c = makeCharacter(b.o); root.add(c.root); chars.push(c); return {...b, c}; });
     const tCalm = S[9].start - 0.3, tLeave = S[10].start - 1.0;

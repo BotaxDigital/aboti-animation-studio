@@ -41,7 +41,7 @@ void main(){
 
 // radial zoom blur for the zoom-in transition + vignette + light grade
 const Finish = {
-  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.34}, aspect: {value: 9 / 16}},
+  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.16}, aspect: {value: 9 / 16}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform float zoom; uniform float amount; varying vec2 vUv;
     void main(){
@@ -52,8 +52,8 @@ const Finish = {
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.08);                     // a touch more saturation
-      col.rgb = (col.rgb - 0.5) * 1.06 + 0.5;                     // gentle contrast
+      col.rgb = mix(vec3(l), col.rgb, 1.22);                     // a touch more saturation
+      col.rgb = (col.rgb - 0.5) * 1.08 + 0.52;                     // gentle contrast
       col.rgb *= mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,
 };
@@ -67,7 +67,7 @@ function Scene({t}) {
   const tRef = useRef(t); tRef.current = t;
   const post = useMemo(() => {
     gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-    gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.18;
+    gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.32;
     gl.setPixelRatio(1);
     const rt = new THREE.WebGLRenderTarget(size.width, size.height, {type: THREE.HalfFloatType, samples: 4});
     const composer = new EffectComposer(gl, rt);
