@@ -22,9 +22,9 @@ export const LOCP = [[4, 0, 2], [4, 0, 2], [NX, NY, NZ + 6]];
 
 // desert light: deep blue sky, sandy horizon haze, strong warm sun, warm sand bounce
 export const LOOK = [
-  {key: '#fff0d4', ki: 3.0, sky: '#3d8bd2', skyBot: '#f1e3c6', fog: '#eadcc0', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 90, far: 520},
-  {key: '#fff0d4', ki: 3.0, sky: '#3d8bd2', skyBot: '#f1e3c6', fog: '#eadcc0', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 90, far: 520},
-  {key: '#ffecc8', ki: 3.0, sky: '#3b88d0', skyBot: '#f0e0c0', fog: '#e8d8b8', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 110, far: 560},
+  {key: '#fff0d4', ki: 3.0, sky: '#3d8bd2', skyBot: '#f1e3c6', fog: '#eadcc0', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 160, far: 900},
+  {key: '#fff0d4', ki: 3.0, sky: '#3d8bd2', skyBot: '#f1e3c6', fog: '#eadcc0', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 160, far: 900},
+  {key: '#ffecc8', ki: 3.0, sky: '#3b88d0', skyBot: '#f0e0c0', fog: '#e8d8b8', hemiS: '#e6eef2', hemiG: '#b48d5c', hi: 1.3, near: 180, far: 950},
 ];
 
 function anchor(obj, local, nLocal) {
@@ -259,7 +259,7 @@ export function buildWorld() {
   const scene = new THREE.Scene();
   const root = new THREE.Group(); scene.add(root);
   const sky = skyDome(); scene.add(sky);
-  scene.fog = new THREE.Fog('#eadcc0', 90, 520);
+  scene.fog = new THREE.Fog('#eadcc0', 160, 900);
   const hemi = new THREE.HemisphereLight('#e6eef2', '#b48d5c', 1.3); scene.add(hemi);
   const key = new THREE.DirectionalLight('#fff0d4', 3.0);
   key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 3; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.05;

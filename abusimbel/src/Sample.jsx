@@ -42,19 +42,23 @@ void main(){
 
 // radial zoom blur for the zoom-in transition + vignette + light grade
 const Finish = {
-  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.16}, aspect: {value: 9 / 16}},
+  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.1}, aspect: {value: 9 / 16}, texel: {value: [1 / 1080, 1 / 1920]}, sharp: {value: 0.55}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform float zoom; uniform float amount; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform float zoom; uniform float amount; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
     void main(){
       vec2 c = vec2(0.5, 0.5); vec2 dir = vUv - c;
       vec4 col = vec4(0.0);
       if (zoom > 0.001 && texture2D(tMask, vUv).r < 0.5) { for (int i = 0; i < 24; i++) { float s = 1.0 - zoom * 0.22 * float(i) / 23.0; col += texture2D(tDiffuse, c + dir * s); } col /= 24.0; }
-      else col = texture2D(tDiffuse, vUv);
+      else { // unsharp mask: crisper edges and texture on every object
+        col = texture2D(tDiffuse, vUv);
+        vec3 blur = (texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
+                   + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;
+        col.rgb = clamp(col.rgb + (col.rgb - blur) * sharp, 0.0, 1.0); }
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.22);                     // a touch more saturation
-      col.rgb = (col.rgb - 0.5) * 1.08 + 0.52;                     // gentle contrast
+      col.rgb = mix(vec3(l), col.rgb, 1.38);                     // rich, clear colour
+      col.rgb = (col.rgb - 0.5) * 1.14 + 0.51;                     // crisper contrast
       col.rgb *= mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,
 };
@@ -99,8 +103,8 @@ function Scene({t}) {
     };
     bokeh.render = (renderer, ...rest) => { lines.forEach((o) => { o.visible = false; }); renderMask(renderer); bokehRender(renderer, ...rest); lines.forEach((o) => { o.visible = true; }); };
     composer.addPass(bokeh);
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.width / 2, size.height / 2), 0.32, 0.5, 0.88)); // warm glow on highlights
-    const fin = new ShaderPass(Finish); fin.uniforms.tMask.value = maskRT.texture; composer.addPass(fin);
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.width / 2, size.height / 2), 0.2, 0.4, 0.92)); // warm glow on highlights
+    const fin = new ShaderPass(Finish); fin.uniforms.tMask.value = maskRT.texture; fin.uniforms.texel.value = [1 / size.width, 1 / size.height]; composer.addPass(fin);
     composer.addPass(new OutputPass());
     composer.setPixelRatio(1);
     composer.setSize(size.width, size.height);
@@ -193,7 +197,7 @@ function Scene({t}) {
     for (const m of lineMats) { m.resolution.set(size.width, size.height); if (m._base === undefined) m._base = m.linewidth; m.linewidth = m._base * k * 1.15 * WORLD_INK; }
     const U = post.bokeh.uniforms;
     U.focus.value = p.distanceTo(l);
-    U.aperture.value = 0.022; U.maxblur.value = 0.0075;
+    U.aperture.value = 0.016; U.maxblur.value = 0.004;
     U.aspect.value = size.width / size.height;
     post.fin.uniforms.zoom.value = zoom;
     post.composer.render();
