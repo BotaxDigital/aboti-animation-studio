@@ -232,7 +232,7 @@ export function buildWorld() {
     const screws = xs.map((x) => { const j = jackscrew(0.05); j.group.position.set(x, 0, 0.95); g.add(j.group); return j; });
     const cribs = [-5.3, 5.3].map((x) => { const c = crib(11, 1.0); c.group.position.set(x, 0, 0.7); g.add(c.group); return c; });
     g.add(M(B(W + 0.6, 0.22, 1), MAT.brick, [0, 0.11, -0.8])); // old foundation line
-    const tA = CUTS[3] + 0.25, tB = CUTS[4] - 1.9;
+    const tA = CUTS[3] + 0.25, tB = CUTS[4] - 1.55;
     anim.push((t) => {
       const L = 0.35 + 1.15 * ramp(t, tA, tB);
       church.position.y = L;
@@ -390,7 +390,7 @@ const V = (a) => new THREE.Vector3(...a);
 // It runs in log-distance to the anchor, so the apparent zoom only ever ACCELERATES - never slows or stops -
 // and reaches the same rate R at the surface on both sides of every hand-off.
 // profile h(x) = (1-w) x^2 + w x^P : starts at rest (from the hold), ends at rate R.
-export const ZOOM = {NEAR: 0.09, D0: 0.85, R: 9, P: 10};
+export const ZOOM = {NEAR: 0.09, D0: 0.85, R: 12, P: 10, MOVE: 1.2}; // MOVE: every dive and every in-location move lasts this long
 function diveTable(pc, lc, u0, u1, a) {
   const rows = [];
   for (let k = 0; k <= 80; k++) {
@@ -421,23 +421,25 @@ const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new T
 // key: camera arrives at t and stays still for h seconds.
 export function shotPlan(A) {
   const T = SHOT_T, D = 0, D0 = ZOOM.D0;
+  const M = ZOOM.MOVE;
+  // h = hold at the key; a key's hold ends exactly when the next move/dive (M seconds) has to start
   const shots = [
     {loc: 0, outA: A.sign0, keys: [
-      {t: T[0], h: 0.7, ...at(A.crate, 1.25, 0.15)},
-      {t: 2.0, h: 0.75, p: [-0.2, 3.1, 6.8], l: [0.8, 0.8, -1.4], r: 0.03},
-      {t: T[1] - D, ...at(A.sign0, D0)}]},
+      {t: T[0], h: 1.0, ...at(A.crate, 1.25, 0.15)},
+      {t: 1.0 + M, h: T[1] - M - (1.0 + M), p: [-0.2, 3.1, 6.8], l: [0.8, 0.8, -1.4], r: 0.03},
+      {t: T[1], ...at(A.sign0, D0)}]},
     {loc: 2, inA: A.banner, outA: A.screw2, keys: [
-      {t: T[1] + D, ...at(A.banner, D0)},
-      {t: T[1] + 2.4, h: 0.55, p: [75.4, 2.4, 8.4], l: [75.6, 1.8, 1.0]},           // trio + banner: "menolak pergi"
-      {t: wordTime(2, 'dua') - 0.1, h: 0.6, p: [79.6, 1.7, 8.0], l: [80.4, 0.9, 0.5]}, // same street, houses on jacks: no zoom
-      {t: T[2] - D, ...at(A.screw2, D0)}]},
+      {t: T[1], ...at(A.banner, D0)},
+      {t: T[1] + M, h: 8.0 - (T[1] + M), p: [75.4, 2.4, 8.4], l: [75.6, 1.8, 1.0]},     // trio + banner: "menolak pergi"
+      {t: 8.0 + M, h: T[2] - M - (8.0 + M), p: [79.6, 1.7, 8.0], l: [80.4, 0.9, 0.5]},  // same street (no zoom): houses on jacks, "2.156"
+      {t: T[2], ...at(A.screw2, D0)}]},
     {loc: 3, inA: A.screw3, outA: A.sack, keys: [
-      {t: T[2] + D, ...at(A.screw3, D0)},
-      {t: T[2] + 2.3, h: 1.25, p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
-      {t: T[3] - D, ...at(A.sack, D0)}]},
+      {t: T[2], ...at(A.screw3, D0)},
+      {t: T[2] + M, h: T[3] - M - (T[2] + M), p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
+      {t: T[3], ...at(A.sack, D0)}]},
     {loc: 4, inA: A.sand, keys: [
-      {t: T[3] + D, ...at(A.sand, D0)},
-      {t: T[3] + 2.55, h: 9, p: [160.5, 3.45, 10.4], l: [160.2, 2.4, 1.5]}]},
+      {t: T[3], ...at(A.sand, D0)},
+      {t: T[3] + M, h: 9, p: [160.5, 3.45, 10.4], l: [160.2, 2.4, 1.5]}]},
   ];
   return shots.map((s) => {
     const P = s.keys.map((k) => V(k.p)), n = P.length;
