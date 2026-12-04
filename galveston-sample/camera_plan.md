@@ -19,3 +19,9 @@ Radial blur max 0.8 for ±0.15 s around a hand-off. Faces are masked from all bl
 | Street | 5.21–12.36 | dive out of banner 5.21–6.41 | trio + banner (6.4–8.0) -> move 8.0–9.2, no zoom -> houses on jacks + "2.156" (9.2–11.2) | house jackscrew |
 | Church | 12.36–17.85 | dive out of spare jack 12.36–13.56 | "ST. PATRICK", "3.000 TON", church rises (13.6–16.7) | sand sack |
 | Sand fill | 17.85–22.62 | dive out of sand stream 17.85–19.05 | houses on new sand, to the end | — |
+
+v11: holds are never dead - while holding, the camera breathes (slow sway, slight push in and back, small tilt)
+with a sin^2 envelope, so it starts and ends at zero speed and joins the moves smoothly.
+Look: world switched from toon bands to physically based materials with per-location sky environment light and
+reflections, 4096 shadows, thinner world ink (characters unchanged); floodwater is a real wave surface
+(travelling waves, glossy, reflects the sky) with planks riding the waves.

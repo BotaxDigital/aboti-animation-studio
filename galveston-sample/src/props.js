@@ -66,7 +66,7 @@ export function sack(seed, pos = [0, 0, 0]) {
     g.globalCompositeOperation = 'destination-out'; const rr = rng(833);
     for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + rr() * 0.6})`; g.fillRect(rr() * 256, rr() * 128, 2 + rr() * 3, 1.5); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    _stampMat = new THREE.MeshToonMaterial({map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2});
+    _stampMat = new THREE.MeshStandardMaterial({map: t, roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2});
   }
   const stamp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.13), _stampMat);
   stamp.position.set(0, -0.02, 0.255); stamp.rotation.x = -0.1; m.add(stamp);
@@ -174,7 +174,7 @@ export function puddle(seed, x, z, s = 1, sky = '#9fb9c6') {
   const geo = new THREE.ShapeGeometry(new THREE.Shape(pts));
   const tex = paintTex(sky, {seed: seed + 900, w: 256, h: 256, wear: 0, draw: (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, 'rgba(255,255,255,0.35)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(40,50,60,0.25)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }});
   tex.repeat.set(0.4, 0.4);
-  const m = new THREE.Mesh(geo, new THREE.MeshToonMaterial({map: tex, transparent: true, opacity: 0.55, color: '#8c9ea2'}));
+  const m = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({map: tex, transparent: true, opacity: 0.7, color: '#8c9ea2', roughness: 0.05, clearcoat: 1}));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.015, z); m.receiveShadow = true;
   const rim = new THREE.EdgesGeometry(geo); const lg = new LineSegmentsGeometry().setPositions(rim.attributes.position.array);
   const lm = new LineMaterial({color: '#5a4334', linewidth: 1.6, worldUnits: false}); lineMats.push(lm);
@@ -204,7 +204,7 @@ export function ruts(x0, x1, z, seed = 1) {
   const g = new THREE.Group();
   const tex = paintTex('#6e5640', {seed: 950 + seed, w: 512, h: 64, wear: 0, draw: (gg, w, h, r) => { for (let i = 0; i < 60; i++) { gg.fillStyle = `rgba(40,28,18,${0.15 + r() * 0.2})`; gg.fillRect(r() * w, r() * h, 10 + r() * 40, 3 + r() * 6); } }});
   tex.repeat.set((x1 - x0) / 6, 1);
-  const mat = new THREE.MeshToonMaterial({map: tex, transparent: true, opacity: 0.7});
+  const mat = new THREE.MeshStandardMaterial({map: tex, transparent: true, opacity: 0.7, roughness: 0.95});
   for (const dz of [-0.75, 0.75]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 0.32), mat);
     m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.008, z + dz); m.receiveShadow = true; g.add(m);

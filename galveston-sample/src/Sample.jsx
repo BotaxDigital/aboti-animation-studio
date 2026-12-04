@@ -9,7 +9,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {buildWorld, shotPlan, shotAt, pathU, diveAt, LOOK, LOC, SHOT_T} from './world.js';
-import {lineMats} from './kit.js';
+import {lineMats, WORLD_INK} from './kit.js';
 import {FPS} from './timing.js';
 
 // Depth of field with a fully sharp zone around the subject (characters stay crisp),
@@ -102,7 +102,20 @@ function Scene({t}) {
     composer.addPass(new OutputPass());
     composer.setPixelRatio(1);
     composer.setSize(size.width, size.height);
-    return {composer, bokeh, fin};
+    // sky light + reflections for the physically based world: one environment map per location
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const envs = LOOK.map((L, i) => {
+      const es = new THREE.Scene();
+      es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide,
+        uniforms: {top: {value: new THREE.Color(L.sky)}, hor: {value: new THREE.Color(L.skyBot)}, gnd: {value: new THREE.Color(L.hemiG)}},
+        vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'uniform vec3 top; uniform vec3 hor; uniform vec3 gnd; varying vec3 vP; void main(){ vec3 c = vP.y > 0.0 ? mix(hor, top, smoothstep(0.0, 0.6, vP.y)) : mix(hor, gnd, smoothstep(0.0, 0.25, -vP.y)); gl_FragColor = vec4(c, 1.0); }'})));
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 8), new THREE.MeshBasicMaterial({color: new THREE.Color(L.key).multiplyScalar(6)}));
+      sun.position.set(-24, 30, 24); es.add(sun);
+      const tx = pmrem.fromScene(es, 0.02).texture; return tx;
+    });
+    pmrem.dispose();
+    return {composer, bokeh, fin, envs};
   }, [gl, camera, size.width, size.height]);
 
   useFrame(() => {
@@ -121,6 +134,20 @@ function Scene({t}) {
       p = s.pc.getPoint(u); l = s.lc.getPoint(u);
       const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
       roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
+      // never a dead camera: while holding, the camera breathes - slow sway, a slight push in and back, a small tilt.
+      // The envelope sin^2 starts and ends with zero speed, so it joins the moves without a jolt.
+      for (let i = 0; i < s.T.length; i++) {
+        const a = s.T[i], hd = s.H[i]; if (!hd || t < a || t > a + hd) continue;
+        const x = (t - a) / hd, env = Math.sin(Math.PI * x) ** 2, tt = t - a;
+        const fwd = l.clone().sub(p); const dist = fwd.length(); fwd.normalize();
+        const side = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+        const amp = Math.min(0.12, 0.025 * dist);
+        p.addScaledVector(side, env * amp * Math.sin(tt * 1.7 + i))
+          .addScaledVector(new THREE.Vector3(0, 1, 0), env * amp * 0.5 * Math.sin(tt * 2.3 + 1.3 * i))
+          .addScaledVector(fwd, env * Math.min(0.35, 0.06 * dist));
+        l.addScaledVector(side, env * amp * 0.4 * Math.sin(tt * 1.3 + 2 * i));
+        roll += env * 0.006 * Math.sin(tt * 1.1 + i);
+      }
     }
     const fov = 80; let zoom = 0;
     for (const c of SHOT_T.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.8 * (1 - d / TZ)); }
@@ -128,10 +155,11 @@ function Scene({t}) {
     camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
     const L = LOOK[s.loc];
+    W.scene.environment = post.envs[s.loc]; W.scene.environmentIntensity = 0.9;
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
     W.sky.material.uniforms.top.value.set(L.sky); W.sky.material.uniforms.bot.value.set(L.skyBot);
     W.sky.position.copy(camera.position);
-    W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi;
+    W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi * 0.45; // most fill now comes from the sky environment
     W.key.color.set(L.key); W.key.intensity = L.ki;
     const cx = LOC[s.loc];
     W.key.target.position.set(cx + 1, 0, 0);
@@ -140,7 +168,7 @@ function Scene({t}) {
     for (const fn of W.anim) fn(t, camera.position);
     for (const c of W.chars) c.update(t, camera.position);
     const k = size.height / 1920;
-    for (const m of lineMats) { m.resolution.set(size.width, size.height); if (m._base === undefined) m._base = m.linewidth; m.linewidth = m._base * k * 1.15; }
+    for (const m of lineMats) { m.resolution.set(size.width, size.height); if (m._base === undefined) m._base = m.linewidth; m.linewidth = m._base * k * 1.15 * WORLD_INK; }
     const U = post.bokeh.uniforms;
     U.focus.value = p.distanceTo(l);
     U.aperture.value = 0.022; U.maxblur.value = 0.0075;

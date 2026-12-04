@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   paintTex, MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
-  signBoard, banner, plankWalk, farHouse, ground, waterMat, skyDome, cloud, textTex, rng, facade, drawBrick,
+  signBoard, banner, plankWalk, farHouse, ground, waterSurface, waveH, skyDome, cloud, textTex, rng, facade, drawBrick,
 } from './kit.js';
 import {makeCharacter} from './char.js';
 import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
@@ -77,7 +77,7 @@ export function buildWorld() {
   // lights: warm key from upper left with shadows + hemisphere fill
   const hemi = new THREE.HemisphereLight('#dfe6e6', '#7a6048', 1.1); scene.add(hemi);
   const key = new THREE.DirectionalLight('#ffe2b8', 2.3);
-  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+  key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 3; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
   Object.assign(key.shadow.camera, {left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80});
   scene.add(key); scene.add(key.target);
 
@@ -91,9 +91,8 @@ export function buildWorld() {
   // ===== L0: storm wreckage, flood water =====
   {
     const X = LOC[0];
-    const water = ground(70, 70, waterMat(), 0.32); water.position.x = X; water.position.z = -12; root.add(water);
-    anim.push((t) => water.material.userData.flow(t));
-    anim.push((t) => { water.material.map.offset.set(t * 0.012, t * 0.02); });
+    const water = waterSurface(70, 70); water.position.set(X, 0.32, -12); root.add(water);
+    anim.push((t) => water.userData.update(t));
     // broken houses, tilted and sunk
     const h1 = house({color: '#b8a88a', seed: 101, body: 4}); h1.position.set(X - 6, -0.9, -6); h1.rotation.set(0.05, 0.35, 0.16); root.add(h1);
     const h2 = house({color: '#a9b4a2', seed: 102, body: 4, chimney: false}); h2.position.set(X + 7.5, -1.4, -9); h2.rotation.set(-0.04, -0.4, -0.22); root.add(h2);
@@ -104,7 +103,11 @@ export function buildWorld() {
     debrisHeap(root, X - 4.5, 0.6, 9, 14, 1.6);
     // floating planks
     const r = rng(77);
-    for (let i = 0; i < 12; i++) root.add(M(B(1 + r() * 1.5, 0.08, 0.22), MAT.wood, [X - 6 + r() * 12, 0.34, -1 + r() * 6], [0, r() * 3, 0], {hull: 0.01, lw: 1.6}));
+    for (let i = 0; i < 12; i++) {
+      const pl = M(B(1 + r() * 1.5, 0.08, 0.22), MAT.wood, [X - 6 + r() * 12, 0.34, -1 + r() * 6], [0, r() * 3, 0], {hull: 0.01, lw: 1.6}); root.add(pl);
+      const px = pl.position.x, pz = pl.position.z, ry = pl.rotation.y; // ride the waves
+      anim.push((t) => { pl.position.y = 0.33 + waveH(px, pz, t); pl.rotation.set((waveH(px, pz + 0.3, t) - waveH(px, pz - 0.3, t)) * 1.2, ry, (waveH(px - 0.5, pz, t) - waveH(px + 0.5, pz, t)) * 0.8); });
+    }
     // GALVESTON town sign, knocked over, half in water
     const sg = signBoard('GALVESTON', {w: 2.7, h: 0.8, post: 0.9, bg: '#efe1c0', size: 170, seed: 51});
     sg.position.set(X + 2.3, -0.25, 0.4); sg.rotation.set(-0.08, -0.25, -0.13); root.add(sg);

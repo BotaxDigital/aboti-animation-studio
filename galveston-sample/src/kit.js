@@ -16,7 +16,7 @@ export function rng(seed) {
 }
 
 // ---------- materials ----------
-const GRAD = (() => {
+export const GRAD = (() => {
   const d = new Uint8Array([125, 200, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
@@ -60,18 +60,21 @@ export function paintTex(color, {seed = 1, w = 512, h = 512, wear = 1, rep = [1,
   return t;
 }
 
+// World material: physically based (smooth light falloff, sky reflections, real gloss/roughness).
+// Name kept as toon() so every builder switches at once; characters use their own flat materials.
 export function toon(color, opts = {}) {
-  return new THREE.MeshToonMaterial({
-    color: opts.map ? 0xffffff : color, map: opts.map || null, gradientMap: GRAD,
+  return new THREE.MeshStandardMaterial({
+    color: opts.map ? 0xffffff : color, map: opts.map || null,
     transparent: !!opts.transparent, opacity: opts.opacity ?? 1, side: opts.side ?? THREE.FrontSide,
     bumpMap: opts.bump || null, bumpScale: opts.bumpScale ?? 1,
+    roughness: opts.rough ?? 0.82, metalness: opts.metal ?? 0,
   });
 }
 // Surface relief: the painted canvas itself is the bump map (grooves, gaps, grain and chips are darker = recessed),
 // unless a separate height texture is given (bricks: mortar is light in colour but recessed).
-export const painted = (color, seed, rep = [1, 1], draw, wear = 1, {bump, bumpScale = 3, w = 512} = {}) => {
+export const painted = (color, seed, rep = [1, 1], draw, wear = 1, {bump, bumpScale = 3, w = 512, rough, metal} = {}) => {
   const map = paintTex(color, {seed, rep, draw, wear, w, h: w});
-  return toon(color, {map, bump: bump || map, bumpScale});
+  return toon(color, {map, bump: bump || map, bumpScale, rough, metal});
 };
 export function heightTex(draw, {seed = 1, w = 512, h = 512, rep = [1, 1]} = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -171,13 +174,14 @@ const hullMats = new Map();
 function hullMat(th) {
   if (!hullMats.has(th)) {
     const m = new THREE.MeshBasicMaterial({color: INK, side: THREE.BackSide});
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${th.toFixed(4)};`); };
+    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normal * ${(th * 0.5).toFixed(4)};`); };
     m.customProgramCacheKey = () => 'hull' + th;
     hullMats.set(th, m);
   }
   return hullMats.get(th);
 }
 export const lineMats = [];
+export const WORLD_INK = 0.55; // world outlines thinner than the characters'
 function lineMat(wpx) {
   const m = new LineMaterial({color: INK, linewidth: wpx, worldUnits: false});
   m.fog = true; // fade far ink with fog
@@ -222,7 +226,7 @@ export function initMats() {
   MAT.iron = painted('#4d4a52', 14, [1, 1], (g, w, h, r) => { // cast iron: rust blooms and pitting
     for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${130 + r() * 40},${60 + r() * 20},30,${0.1 + r() * 0.2})`; g.beginPath(); g.ellipse(r() * w, r() * h, 4 + r() * 30, 3 + r() * 18, r() * 3, 0, 7); g.fill(); }
     for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(20,18,22,0.35)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
-  }, 0.6, {bumpScale: 2});
+  }, 0.6, {bumpScale: 2, rough: 0.5, metal: 0.45});
   MAT.brick = painted('#a4553f', 15, [0.5, 0.5], drawBrick, 1, {bump: heightTex(brickHeight, {seed: 15, rep: [0.5, 0.5]}), bumpScale: 4});
   MAT.stone = painted('#cdbfa6', 16, [0.4, 0.4], drawBrick, 1.4, {bump: heightTex(brickHeight, {seed: 16, rep: [0.4, 0.4]}), bumpScale: 4});
   { const mt = paintTex('#8f7658', {seed: 17, w: 1024, h: 1024, rep: [0.11, 0.11], draw: drawRoad, wear: 1.5}); MAT.mud = toon('#fff', {map: mt, bump: mt, bumpScale: 2}); }
@@ -238,7 +242,7 @@ export function initMats() {
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(40,24,20,0.5)'; g.fillRect(w * 0.1, h * 0.55, w * 0.35, h * 0.45);
   }})});
-  MAT.glass = toon('#9fb7b4');
+  MAT.glass = toon('#6f8a8c', {rough: 0.06, metal: 0.1});
   MAT.trim = painted('#f1e6cf', 22);
 }
 
@@ -304,7 +308,7 @@ export function facade({w, h, gable = 0, depth = 0.3, mat, windows = [], door = 
       g.add(M(B(wi.w * 0.95, 0.05, 0.05), fm, [wi.x, wi.y + wi.h / 2, zf], [0, 0, 0], {hull: 0, lw: 1.6}));
       g.add(M(B(0.05, wi.w * 0.95, 0.05), fm, [wi.x, wi.y + wi.h / 2, zf], [0, 0, 0], {hull: 0, lw: 1.6}));
     }
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(wi.w, wi.h), new THREE.MeshToonMaterial({color: '#a9c2bd', gradientMap: GRAD, transparent: true, opacity: 0.35}));
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(wi.w, wi.h), new THREE.MeshStandardMaterial({color: '#a9c2bd', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.45}));
     gl.position.set(wi.x, wi.y + wi.h / 2, zf - 0.04); g.add(gl);
   }
   if (door) { // recessed door with panels
@@ -508,18 +512,30 @@ export function ground(w, d, mat, y = 0) {
   return m;
 }
 
-export function waterMat() {
-  const t = paintTex('#66796c', {seed: 41, w: 512, h: 512, wear: 0, draw: (g, w, h, r) => {
-    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '120,95,60' : '60,80,75'},${0.12 + r() * 0.12})`; g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 80, 10 + r() * 40, r() * 3, 0, 7); g.fill(); }
-    for (let i = 0; i < 70; i++) {
-      const x = r() * w, y = r() * h, l = 20 + r() * 50;
-      g.strokeStyle = `rgba(235,245,240,${0.25 + r() * 0.3})`; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 6, x + l, y); g.stroke();
-    }
+// Floodwater: a finely divided surface moved by several travelling waves (heights + normals recomputed each frame),
+// glossy murky water that reflects the sky, with drifting silt patches and ripples in its texture.
+const WAVES = [[0.07, 5.5, 0.9, 0.3], [0.045, 3.1, 1.3, 2.1], [0.03, 1.7, 1.9, -0.9], [0.018, 0.9, 2.6, 1.2], [0.012, 0.55, 3.4, -2.2]];
+export function waveH(x, z, t) {
+  let h = 0;
+  for (const [a, L, sp, dir] of WAVES) { const k = 6.2832 / L; h += a * Math.sin((x * Math.cos(dir) + z * Math.sin(dir)) * k - t * sp * k * 0.35); }
+  return h;
+}
+export function waterSurface(w, d, {color = '#4e6559', seg = 160} = {}) {
+  const geo = new THREE.PlaneGeometry(w, d, seg, seg); geo.rotateX(-Math.PI / 2);
+  const tex = paintTex('#ffffff', {seed: 41, w: 512, h: 512, wear: 0, draw: (g, W, H, r) => {
+    for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '150,120,80' : '70,95,85'},${0.15 + r() * 0.2})`; g.beginPath(); g.ellipse(r() * W, r() * H, 20 + r() * 90, 10 + r() * 40, r() * 3, 0, 7); g.fill(); } // silt
   }});
-  t.repeat.set(0.12, 0.12);
-  const m = toon('#fff', {map: t, bump: t, bumpScale: 1.5});
-  m.userData.flow = (time) => { t.offset.set(time * 0.006, time * 0.011); };
+  tex.repeat.set(0.1, 0.1);
+  const rip = heightTex((g, W, H, r) => { for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(0,0,0,${0.15 + r() * 0.25})`; g.lineWidth = 2 + r() * 3; const x = r() * W, y = r() * H, l = 10 + r() * 40; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 5, x + l, y); g.stroke(); } }, {seed: 42, rep: [6, 6]});
+  const mat = new THREE.MeshPhysicalMaterial({color, map: tex, bumpMap: rip, bumpScale: 0.6, roughness: 0.12, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 1.2});
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
+  const base = geo.attributes.position.array.slice();
+  m.userData.update = (t) => {
+    const a = geo.attributes.position.array, ox = m.position.x, oz = m.position.z;
+    for (let i = 0; i < a.length; i += 3) a[i + 1] = waveH(base[i] + ox, base[i + 2] + oz, t);
+    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+    tex.offset.set(t * 0.006, t * 0.011); rip.offset.set(t * 0.05, t * 0.03);
+  };
   return m;
 }
 
