@@ -8,9 +8,9 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {buildWorld, shotPlan, shotAt, LOOK, LOC, SHOT_T, ZOOM} from './world.js';
+import {buildWorld, shotPlan, shotAt, pathU, LOOK, LOC, SHOT_T, ZOOM} from './world.js';
 import {lineMats} from './kit.js';
-import {CUTS, FPS, warpV} from './timing.js';
+import {FPS} from './timing.js';
 
 // Depth of field with a fully sharp zone around the subject (characters stay crisp),
 // blur grows only for things clearly in front of or behind it.
@@ -117,7 +117,7 @@ function Scene({t}) {
       const d = ZOOM.dist(1 - (t1 - t) / ZOOM.DUR);
       p = s.outA.pt.clone().addScaledVector(s.outA.n, d); l = s.outA.pt.clone();
     } else {
-      const u = warpV(s.T, t, s.v0, s.v1);
+      const u = pathU(s, t);
       p = s.pc.getPoint(u); l = s.lc.getPoint(u);
       const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
       roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));

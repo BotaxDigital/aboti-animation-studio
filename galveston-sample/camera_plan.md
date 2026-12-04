@@ -1,15 +1,18 @@
-# Camera plan — Galveston sample v6 (one continuous camera, FOV 80° vertical, 9:16)
+# Camera plan — Galveston sample v7 (one continuous camera, FOV 80° vertical, 9:16, 22.6 s)
 
-No cuts, 3 zoom hand-offs. Each hand-off: the camera zooms IN to a surface for 1.5 s and the next location
-zooms OUT of a matching surface for 1.5 s (distance 0.85 m <-> 0.09 m). v6: the zoom is eased in log-distance,
-f(s) = 0.35 s + 0.65 s^4, so it starts gently and ACCELERATES hard at the surface; the plain surface fills the
-frame only ~0.3 s per side, then the next scene opens just as fast and slows down (mirror curve = equal speed
-on both sides). Path speed is matched to the zoom's gentle far-end speed. Radial blur: max 0.8 for ±0.15 s.
-Faces are masked from all blur.
+Rule: a zoom hand-off is used ONLY when the next scene is in another location. Within one location the camera
+moves calmly from one held framing to the next (no zoom).
 
-| Location | Time | Opens on (zoom out) | Middle | Ends into (zoom in) | Why this object |
-|---|---|---|---|---|---|
-| Flood | 0.00–4.75 | crate "1900" (close, readable) | aerial over the flooded town on "badai" | "GALVESTON" sign | town name ... |
-| Street | 4.75–10.98 | banner "KAMI TETAP DI SINI" | residents refuse to leave → same street being jacked up, "2.156" on "dua" | house jackscrew | ... the residents' vow; the jack is what they used |
-| Church | 10.98–15.55 | spare jackscrew in front of the church (church already behind it) | "ST. PATRICK" + "3.000 TON" on "tiga", widest on "naik" | sand sack | same tool lifts the church; sand comes next |
-| Sand fill | 15.55–19.86 | falling sand stream from the bay pipe | pipe, sand rising, houses, people; settles wide | — | sand → sand |
+Each location: zoom OUT of a surface (1.3 s) -> settle -> HOLD still on the scene -> (same location: calm move
+-> hold) -> move to the chosen object -> zoom IN (1.3 s). Zoom is eased in log-distance, f(s) = 0.35 s + 0.65 s^4
+(0.85 m <-> 0.09 m): gentle far away, very fast at the surface, so the plain surface is on screen only ~0.25 s
+per side; the other side mirrors it (equal speed). Moves are rest-to-rest except where they meet a zoom (speed
+matched). The narration pauses 1.2 s at each location change so the dive happens in silence; 0.28 s inside a
+location. Radial blur max 0.8 for ±0.15 s around a hand-off. Faces are masked from all blur.
+
+| Location | Time | Opens on | Holds | Ends into (zoom in) |
+|---|---|---|---|---|
+| Flood | 0.00–5.21 | crate "1900" (hold 0–0.7) | flooded town + GALVESTON sign (2.0–2.75) | "GALVESTON" sign |
+| Street | 5.21–12.36 | banner "KAMI TETAP DI SINI" (zoom out) | trio + banner (7.6–8.2) -> calm move, no zoom -> houses on jacks + "2.156" (≈9.1–9.7) | house jackscrew |
+| Church | 12.36–17.85 | spare jackscrew in front of the church | "ST. PATRICK", "3.000 TON", church rises (14.7–15.9) | sand sack |
+| Sand fill | 17.85–22.62 | falling sand stream | houses on new sand, held to the end (from ≈20.4) | — |

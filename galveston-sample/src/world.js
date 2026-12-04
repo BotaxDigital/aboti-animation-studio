@@ -232,7 +232,7 @@ export function buildWorld() {
     const screws = xs.map((x) => { const j = jackscrew(0.05); j.group.position.set(x, 0, 0.95); g.add(j.group); return j; });
     const cribs = [-5.3, 5.3].map((x) => { const c = crib(11, 1.0); c.group.position.set(x, 0, 0.7); g.add(c.group); return c; });
     g.add(M(B(W + 0.6, 0.22, 1), MAT.brick, [0, 0.11, -0.8])); // old foundation line
-    const tA = CUTS[3] + 0.25, tB = wordTime(3, 'meter', 'end');
+    const tA = CUTS[3] + 0.25, tB = CUTS[4] - 1.9;
     anim.push((t) => {
       const L = 0.35 + 1.15 * ramp(t, tA, tB);
       church.position.y = L;
@@ -386,46 +386,64 @@ export function buildWorld() {
 const V = (a) => new THREE.Vector3(...a);
 // Continuous camera. Each location opens by zooming OUT of a surface and ends by zooming IN to a matching one.
 // Both halves of a hand-off use the same exponential zoom (constant apparent zoom rate), so speed is equal on both sides.
-export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.5, A: 0.35, P: 4};
+export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.3, A: 0.35, P: 4};
 // eased log-zoom: f(s) = A*s + (1-A)*s^P  (s=0 far, s=1 at the surface) -> gentle start, very fast at the surface,
-// so the plain surface fills the frame only ~0.2 s on each side of a hand-off.
+// so the plain surface fills the frame only ~0.25 s on each side of a hand-off. Mirror curve on the other side.
 ZOOM.f = (s) => ZOOM.A * s + (1 - ZOOM.A) * Math.pow(s, ZOOM.P);
 ZOOM.dist = (s) => ZOOM.D0 * Math.pow(ZOOM.NEAR / ZOOM.D0, ZOOM.f(Math.min(1, Math.max(0, s))));
 ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) * ZOOM.A / ZOOM.DUR; // relative speed at the far end
 const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
+// Each location: zoom OUT of the surface -> settle -> HOLD still on the scene -> (same location: calm move -> hold)
+// -> only when the next scene is in another location: move to the object and zoom IN.
+// key: camera arrives at t and stays still for h seconds.
 export function shotPlan(A) {
   const T = SHOT_T, D = ZOOM.DUR, D0 = ZOOM.D0;
   const shots = [
     {loc: 0, outA: A.sign0, keys: [
-      {t: T[0], ...at(A.crate, 1.25, 0.15), r: 0},
-      {t: wordTime(0, 'badai'), p: [-1.6, 3.6, 8.2], l: [0.6, 0.8, -1.5], r: 0.04},
-      {t: T[1] - D, ...at(A.sign0, D0), r: 0}]},
+      {t: T[0], h: 0.7, ...at(A.crate, 1.25, 0.15)},
+      {t: 2.0, h: 0.75, p: [-0.2, 3.1, 6.8], l: [0.8, 0.8, -1.4], r: 0.03},
+      {t: T[1] - D, ...at(A.sign0, D0)}]},
     {loc: 2, inA: A.banner, outA: A.screw2, keys: [
-      {t: T[1] + D, ...at(A.banner, D0), r: 0},
-      {t: 7.3, p: [75.0, 1.7, 7.2], l: [74.9, 1.75, 2.6], r: -0.02},
-      {t: wordTime(2, 'dua'), p: [78.9, 2.2, 7.8], l: [79.6, 1.8, 0.3], r: 0.02},
-      {t: T[2] - D, ...at(A.screw2, D0), r: 0}]},
+      {t: T[1] + D, ...at(A.banner, D0)},
+      {t: T[1] + 2.4, h: 0.55, p: [75.4, 2.4, 8.4], l: [75.6, 1.8, 1.0]},           // trio + banner: "menolak pergi"
+      {t: wordTime(2, 'dua') - 0.1, h: 0.6, p: [79.6, 1.7, 8.0], l: [80.4, 0.9, 0.5]}, // same street, houses on jacks: no zoom
+      {t: T[2] - D, ...at(A.screw2, D0)}]},
     {loc: 3, inA: A.screw3, outA: A.sack, keys: [
-      {t: T[2] + D, ...at(A.screw3, D0), r: 0},
-      {t: 13.3, p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
-      {t: T[3] - D, ...at(A.sack, D0), r: 0}]},
+      {t: T[2] + D, ...at(A.screw3, D0)},
+      {t: T[2] + 2.3, h: 1.25, p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
+      {t: T[3] - D, ...at(A.sack, D0)}]},
     {loc: 4, inA: A.sand, keys: [
-      {t: T[3] + D, ...at(A.sand, D0), r: 0},
-      {t: wordTime(4, 'pasir'), p: [160.4, 3.4, 9.5], l: [160.2, 2.4, 1.5], r: 0},
-      {t: T[4], p: [160.6, 3.5, 11.2], l: [160.2, 2.4, 1.6], r: 0}]},
+      {t: T[3] + D, ...at(A.sand, D0)},
+      {t: T[3] + 2.55, h: 9, p: [160.5, 3.45, 10.4], l: [160.2, 2.4, 1.5]}]},
   ];
   return shots.map((s) => {
-    const P = s.keys.map((k) => V(k.p));
-    // match path speed to the zoom speed (K * D0 m/s) where the path meets a zoom
+    const P = s.keys.map((k) => V(k.p)), n = P.length;
+    // where a move meets a zoom, its speed equals the zoom's far-end speed (K * D0 m/s); elsewhere it starts/ends at rest
     const vz = ZOOM.K * D0;
-    const seg = (i) => P[i].distanceTo(P[i + 1]) / (s.keys[i + 1].t - s.keys[i].t);
+    const seg = (i) => P[i].distanceTo(P[i + 1]) / (s.keys[i + 1].t - (s.keys[i].t + (s.keys[i].h || 0)));
     return {...s,
-      v0: s.inA ? vz / seg(0) : 0, v1: s.outA ? vz / seg(P.length - 2) : 0,
+      v0: s.inA ? vz / seg(0) : 0, v1: s.outA ? vz / seg(n - 2) : 0,
       pc: new THREE.CatmullRomCurve3(P, false, 'centripetal'),
       lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
       R: s.keys.map((k) => k.r || 0),
-      T: s.keys.map((k) => k.t)};
+      T: s.keys.map((k) => k.t), H: s.keys.map((k) => k.h || 0)};
   });
+}
+
+// path position 0..1 for a shot: holds are still, every move eases from rest to rest
+// (except the ends that meet a zoom, which keep the zoom speed v0/v1, in multiples of the move's average speed)
+export function pathU(s, t) {
+  const n = s.T.length;
+  for (let i = 0; i < n - 1; i++) {
+    const a = s.T[i] + s.H[i], b = s.T[i + 1];
+    if (t < a) return i / (n - 1);
+    if (t <= b) {
+      const x = (t - a) / (b - a), x2 = x * x, x3 = x2 * x;
+      const m0 = i === 0 ? s.v0 : 0, m1 = i === n - 2 ? s.v1 : 0;
+      return (i + (-2 * x3 + 3 * x2) + m0 * (x3 - 2 * x2 + x) + m1 * (x3 - x2)) / (n - 1);
+    }
+  }
+  return 1;
 }
 
 export function shotAt(t) {
