@@ -1,14 +1,13 @@
-# Camera plan — Galveston sample v3 (one continuous camera, FOV 80° vertical, 9:16)
+# Camera plan — Galveston sample v4 (one continuous camera, FOV 80° vertical, 9:16)
 
-No cuts. Every scene opens with the camera touching a surface and ZOOMING OUT to reveal many characters/objects,
-and ends ZOOMING IN until a matching surface fills the frame; the next scene starts on the twin surface.
-Radial zoom blur peaks ±0.16 s around each hand-off. End speeds are kept (warpV) so motion never stops at a hand-off.
-Faces never blur: a character mask (layer 1) is excluded from depth of field and zoom blur.
+No cuts, 3 zoom hand-offs. Each hand-off: the camera zooms IN to a surface for 1.1 s and the next location
+zooms OUT of a matching surface for 1.1 s, both with the same exponential zoom (distance 1.2 m <-> 0.09 m,
+constant apparent zoom rate ~2.35/s), so the speed is identical on both sides. Path speed is matched to the
+zoom speed where they meet. Radial blur is mild (max 0.6) for ±0.22 s. Faces are masked from all blur.
 
-| Scene | Time | Opens on (zoom out) | Reveal | Ends into (zoom in) |
-|---|---|---|---|---|
-| 1 Flood | 0.00–4.75 | crate "1900" | aerial over the flooded town on "badai" | "GALVESTON" sign (cream) |
-| 2 Street | 4.75–6.74 | banner "KAMI TETAP DI SINI" (cream) | three townspeople, street, wagon | door of the green house (shadow) |
-| 3 Jacks | 6.74–10.98 | door of the lifted house (shadow) | three houses rising, workers; wide on "dua" | "2.156 BANGUNAN" board (cream) |
-| 4 Church | 10.98–15.55 | "ST. PATRICK" panel (cream) | church, workers, jacks, "3.000 TON"; widest on "naik" | church door (wood) |
-| 5 Sand | 15.55–19.86 | door of a raised house (wood) | pipe, sand, walkway, people; settles wide (end) | — |
+| Location | Time | Opens on (zoom out) | Middle | Ends into (zoom in) | Why this object |
+|---|---|---|---|---|---|
+| Flood | 0.00–4.75 | crate "1900" (close, readable) | aerial over the flooded town on "badai" | "GALVESTON" sign | town name ... |
+| Street | 4.75–10.98 | banner "KAMI TETAP DI SINI" | residents refuse to leave → same street being jacked up, "2.156" on "dua" | house jackscrew | ... the residents' vow; the jack is what they used |
+| Church | 10.98–15.55 | church jackscrew | "ST. PATRICK" + "3.000 TON" on "tiga", widest on "naik" | sand sack | same tool lifts the church; sand comes next |
+| Sand fill | 15.55–19.86 | falling sand stream from the bay pipe | pipe, sand rising, houses, people; settles wide | — | sand → sand |

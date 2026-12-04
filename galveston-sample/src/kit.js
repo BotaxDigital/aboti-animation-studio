@@ -356,6 +356,7 @@ export function jackscrew(h0 = 0.45) {
   const setH = (hh, spin = 0) => {
     const top = 0.22 + hh;
     screw.scale.y = hh; screw.position.y = 0.22 + hh / 2;
+    thread.repeat.set(1, Math.max(0.05, hh) * 14); // constant thread pitch whatever the height
     cap.position.y = top + 0.06; cap.rotation.y = spin;
   };
   setH(h0);

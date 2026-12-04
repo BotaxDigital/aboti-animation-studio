@@ -7,6 +7,7 @@ import {
 import {makeCharacter} from './char.js';
 import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
 import {CUTS, TOTAL, wordTime, ramp, ease} from './timing.js';
+export const SHOT_T = [0, CUTS[1], CUTS[3], CUTS[4], TOTAL]; // 4 locations, 3 seamless zoom hand-offs
 
 export const LOC = [0, 40, 80, 120, 160];
 
@@ -163,10 +164,21 @@ export function buildWorld() {
     const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
     worker.root.position.set(X - 2.2, 0, 1.5); root.add(worker.root); chars.push(worker);
     const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
-    worker2.root.position.set(X - 0.65, 0, 2.0); root.add(worker2.root); chars.push(worker2);
+    worker2.root.position.set(X + 0.3, 0, 2.2); root.add(worker2.root); chars.push(worker2);
     // the number sign swings up on its number word
     const sg = signBoard(['2.156', 'BANGUNAN'], {w: 1.6, h: 0.95, post: 0.45, size: [190, 110], seed: 71});
     const hinge = new THREE.Group(); hinge.position.set(X + 1.95, 0, 2.9); hinge.add(sg); root.add(hinge);
+    const bn2 = banner('KAMI TETAP DI SINI', {w: 3.3, h: 0.75, pole: 3.55, seed: 61, size: 116});
+    bn2.group.position.set(X - 5.2, 0, 2.4); root.add(bn2.group);
+    anim.push((t) => bn2.wave(t));
+    A.banner = {pt: new THREE.Vector3(X - 5.2 - 0.9, 3.025 + 0.25, 2.4 + 0.02), n: new THREE.Vector3(0, 0, 1)};
+    for (const p2 of [
+      {x: X - 6.1, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3},
+      {x: X - 5.2, hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', glasses: true, seed: 4, hair: '#3a2a22', tie: '#2f5a4a'},
+      {x: X - 4.3, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a'},
+    ]) { const c = makeCharacter(p2); c.root.position.set(p2.x, 0, 3.0); root.add(c.root); chars.push(c); }
+    // middle house, left jackscrew: thread surface facing the street (house fully lifted at the hand-off)
+    A.screw2 = {pt: new THREE.Vector3(X - 1.25, 0.9, -0.6 + 0.45 + 0.07), n: new THREE.Vector3(0, 0, 1)};
     A.door2 = {pt: new THREE.Vector3(X + 0.748 - 0.25, 0.35 + 1.62, -0.6 - 0.31), n: new THREE.Vector3(0, 0, 1)};
     A.sign2 = {pt: new THREE.Vector3(X + 1.95 - 0.6, 0.925, 2.9 + 0.041), n: new THREE.Vector3(0, 0, 1)};
     const tn = wordTime(2, 'dua');
@@ -222,11 +234,17 @@ export function buildWorld() {
     g.add(M(B(W + 0.6, 0.22, 1), MAT.brick, [0, 0.11, -0.8])); // old foundation line
     const tA = CUTS[3] + 0.25, tB = wordTime(3, 'meter', 'end');
     anim.push((t) => {
-      const L = 1.5 * ramp(t, tA, tB);
+      const L = 0.35 + 1.15 * ramp(t, tA, tB);
       church.position.y = L;
       screws.forEach((j, i) => j.setH(Math.max(0.02, L - 0.07), L * 8 + i));
       cribs.forEach((c) => c.show(Math.floor((L + 0.05) / 0.15)));
     });
+    A.screw3 = {pt: new THREE.Vector3(X - 1.8, 0.22 + 0.14, -1 + 0.95 + 0.07), n: new THREE.Vector3(0, 0, 1)};
+    // sand sacks in the foreground: the camera dives into the top one -> sand scene
+    const pile = [[-0.35, 0, 0], [0.35, 0, 0.05], [0, 0.45, 0.02]].map(([dx, dy, dz], i) => { const sk = sack(170 + i, [X - 1.2 + dx, dy, 9.0 + dz]); sk.rotation.y = 0; root.add(sk); return sk; });
+    { root.updateMatrixWorld(true); const rc = new THREE.Raycaster(new THREE.Vector3(X - 1.2, 0.78, 12), new THREE.Vector3(0, 0, -1));
+      const hit = rc.intersectObject(pile[2], false)[0];
+      A.sack = {pt: hit ? hit.point.clone() : new THREE.Vector3(X - 1.2, 0.78, 9.2), n: new THREE.Vector3(0, 0, 1)}; }
     // workers at the screws
     const w1 = makeCharacter({hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 31, armPose: 0.5, tie: '#2f5a4a'});
     w1.root.position.set(X - 2.5, 0, 1.25); root.add(w1.root); chars.push(w1);
@@ -270,7 +288,7 @@ export function buildWorld() {
       root.add(M(B(0.2, 0.16, 1.2), MAT.woodDark, [x, 3.5, 3.2]));
     }
     // falling sand-water stream + mound
-    const stream = M(C(0.22, 0.34, 1, 12), toon('#d9b97e', {transparent: true, opacity: 0.92}), [X - 0.3, 0, 3.2], [0, 0, 0], {hull: 0, edges: true, lw: 1.6, thresh: 80});
+    const stream = M(C(0.22, 0.34, 1, 12), toon('#d9b97e'), [X - 0.3, 0, 3.2], [0, 0, 0], {hull: 0, edges: true, lw: 1.6, thresh: 80});
     root.add(stream);
     const mound = M(new THREE.ConeGeometry(1.5, 0.9, 20), MAT.sand, [X - 0.3, 0, 3.1], [0, 0, 0], {hull: 0.02, edges: false});
     root.add(mound);
@@ -278,6 +296,7 @@ export function buildWorld() {
     sign.position.set(X + 1.15, 3.45, 3.78); root.add(sign);
     const man = makeCharacter({hat: 'top', glasses: true, jacket: '#3e5c7a', jacket2: '#2f4760', seed: 41});
     man.root.position.set(X + 0.5, 1.85, 0.7); root.add(man.root); chars.push(man);
+    A.sand = {pt: new THREE.Vector3(X - 0.3, 2.0, 3.2 + 0.27), n: new THREE.Vector3(0, 0, 1)}; // falling sand stream from the bay pipe
     A.door4 = {pt: new THREE.Vector3(X - 2.4 + 0.748, 1.8 + 1.03, -1.2 - 0.31), n: new THREE.Vector3(0, 0, 1)};
     const tS = wordTime(4, 'kini'), tE = wordTime(4, 'teluk', 'end');
     anim.push((t) => {
@@ -325,7 +344,7 @@ export function buildWorld() {
     add(ladder(4.2), [X + 5.4, 0, -0.35], 0, 0, -0.18);
     add(wheelbarrow(1, null), [X + 3.4, 0, 3.7], 2.6);
     add(bucket(2), [X - 2.9, 0, 0.9]); add(bucket(3), [X + 1.1, 0, 1.0]);
-    add(shovel(), [X - 1.2, 0.02, 0.7], 0.2, 0.18);
+    add(shovel(), [X - 3.0, 0.02, 0.9], 0.2, 0.18);
     for (const [x, z, s2] of [[X + 4.6, 7.4, 0.6]]) root.add(puddle(110 + x, x, z, s2, '#a3bfca'));
     add(telegraphLine([[X - 18, -9], [X - 6, -9.5], [X + 6, -9], [X + 18, -9.5]], 8.8), [0, 0, 0]);
     root.add(grass(111, X - 6.5, 2, 6, 1.6)); root.add(grass(112, X + 6, 1.2, 5, 1.4));
@@ -362,47 +381,49 @@ export function buildWorld() {
 
 // ---------- camera plan (see camera_plan.md) ----------
 const V = (a) => new THREE.Vector3(...a);
-// Continuous camera: every shot opens touching a surface and zooms OUT to reveal the scene,
-// and ends zooming IN until a matching surface fills the frame (sign->banner, door->door, board->panel, door->door).
-const NEAR = 0.09;
+// Continuous camera. Each location opens by zooming OUT of a surface and ends by zooming IN to a matching one.
+// Both halves of a hand-off use the same exponential zoom (constant apparent zoom rate), so speed is equal on both sides.
+export const ZOOM = {NEAR: 0.09, D0: 1.2, DUR: 1.1};
+ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) / ZOOM.DUR;
 const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
 export function shotPlan(A) {
-  const c = CUTS;
-  return [
-    {loc: 0, v0: 0, v1: 2.2, keys: [
-      {t: c[0], ...at(A.crate, 1.25, 0.15), r: 0},
-      {t: wordTime(0, 'badai'), p: [-6, 8.5, 15], l: [0, 0.6, -2], r: 0.07},
-      {t: wordTime(0, 'Galveston'), ...at(A.sign0, 2.3, 0.25), r: 0},
-      {t: c[1], ...at(A.sign0, NEAR), r: 0}]},
-    {loc: 1, v0: 2.2, v1: 2.2, keys: [
-      {t: c[1], ...at(A.banner, NEAR), r: 0},
-      {t: 5.9, p: [40.5, 1.15, 5.4], l: [40.0, 1.7, 0.3], r: -0.03},
-      {t: c[2], ...at(A.doorB, NEAR), r: 0}]},
-    {loc: 2, v0: 2.2, v1: 2.2, keys: [
-      {t: c[2], ...at(A.door2, NEAR), r: 0},
-      {t: 7.6, p: [80.4, 2.4, 4.5], l: [80.0, 2.2, -0.6], r: 0.02},
-      {t: wordTime(2, 'dua'), p: [79.6, 3.6, 11.2], l: [80.6, 2.2, 0], r: -0.02},
-      {t: 9.9, ...at(A.sign2, 2.6, 0.35), r: 0},
-      {t: c[3], ...at(A.sign2, NEAR), r: 0}]},
-    {loc: 3, v0: 2.2, v1: 2.2, keys: [
-      {t: c[3], ...at(A.panel, NEAR), r: 0},
-      {t: wordTime(3, 'tiga'), p: [121.5, 3.2, 12], l: [120.3, 3.5, -1], r: 0.03},
-      {t: wordTime(3, 'naik'), p: [120.4, 4.2, 17], l: [120.1, 5.6, -1], r: 0},
-      {t: c[4], ...at(A.churchDoor, NEAR), r: 0}]},
-    {loc: 4, v0: 2.2, v1: 0, keys: [
-      {t: c[4], ...at(A.door4, NEAR), r: 0},
-      {t: 16.4, p: [158.0, 2.7, 2.5], l: [158.4, 2.6, -1.2], r: 0.02},
+  const T = SHOT_T, D = ZOOM.DUR, D0 = ZOOM.D0;
+  const shots = [
+    {loc: 0, outA: A.sign0, keys: [
+      {t: T[0], ...at(A.crate, 1.25, 0.15), r: 0},
+      {t: wordTime(0, 'badai'), p: [-3.5, 6, 11], l: [0.2, 0.8, -1.5], r: 0.06},
+      {t: T[1] - D, ...at(A.sign0, D0), r: 0}]},
+    {loc: 2, inA: A.banner, outA: A.screw2, keys: [
+      {t: T[1] + D, ...at(A.banner, D0), r: 0},
+      {t: wordTime(1, 'pergi', 'end'), p: [75.0, 1.65, 7.4], l: [74.8, 1.7, 2.6], r: -0.02},
+      {t: wordTime(2, 'dua'), p: [79.4, 2.8, 9.8], l: [79.9, 1.9, 0.6], r: 0.02},
+      {t: T[2] - D, ...at(A.screw2, D0), r: 0}]},
+    {loc: 3, inA: A.screw3, outA: A.sack, keys: [
+      {t: T[2] + D, ...at(A.screw3, D0), r: 0},
+      {t: wordTime(3, 'tiga'), p: [120.6, 2.5, 8.6], l: [120.8, 2.6, 0], r: 0.02},
+      {t: wordTime(3, 'naik'), p: [119.6, 3.6, 14.2], l: [119.9, 5.6, -1], r: 0},
+      {t: T[3] - D, ...at(A.sack, D0), r: 0}]},
+    {loc: 4, inA: A.sand, keys: [
+      {t: T[3] + D, ...at(A.sand, D0), r: 0},
       {t: wordTime(4, 'pasir'), p: [160.4, 3.4, 9.5], l: [160.2, 2.4, 1.5], r: 0},
-      {t: TOTAL, p: [160.6, 3.5, 11.2], l: [160.2, 2.4, 1.6], r: 0}]},
-  ].map((s) => ({...s,
-    pc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.p)), false, 'centripetal'),
-    lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
-    R: s.keys.map((k) => k.r || 0),
-    T: s.keys.map((k) => k.t)}));
+      {t: T[4], p: [160.6, 3.5, 11.2], l: [160.2, 2.4, 1.6], r: 0}]},
+  ];
+  return shots.map((s) => {
+    const P = s.keys.map((k) => V(k.p));
+    // match path speed to the zoom speed (K * D0 m/s) where the path meets a zoom
+    const vz = ZOOM.K * D0;
+    const seg = (i) => P[i].distanceTo(P[i + 1]) / (s.keys[i + 1].t - s.keys[i].t);
+    return {...s,
+      v0: s.inA ? vz / seg(0) : 0, v1: s.outA ? vz / seg(P.length - 2) : 0,
+      pc: new THREE.CatmullRomCurve3(P, false, 'centripetal'),
+      lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
+      R: s.keys.map((k) => k.r || 0),
+      T: s.keys.map((k) => k.t)};
+  });
 }
 
 export function shotAt(t) {
-  let i = 0; while (i < CUTS.length - 2 && t >= CUTS[i + 1]) i++;
+  let i = 0; while (i < SHOT_T.length - 2 && t >= SHOT_T[i + 1]) i++;
   return i;
 }
 export {ease};

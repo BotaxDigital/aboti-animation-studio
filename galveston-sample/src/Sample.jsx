@@ -8,7 +8,7 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {buildWorld, shotPlan, shotAt, LOOK, LOC} from './world.js';
+import {buildWorld, shotPlan, shotAt, LOOK, LOC, SHOT_T, ZOOM} from './world.js';
 import {lineMats} from './kit.js';
 import {CUTS, FPS, warpV} from './timing.js';
 
@@ -58,7 +58,7 @@ const Finish = {
       gl_FragColor = col; }`,
 };
 
-const TZ = 0.16; // radial zoom blur peaks right at the surface hand-off
+const TZ = 0.22; // radial zoom blur peaks right at the surface hand-off
 
 function Scene({t}) {
   const {gl, camera, size} = useThree();
@@ -108,17 +108,26 @@ function Scene({t}) {
   useFrame(() => {
     const t = tRef.current;
     const si = shotAt(t); const s = plan[si];
-    const u = warpV(s.T, t, s.v0, s.v1);
-    const p = s.pc.getPoint(u), l = s.lc.getPoint(u);
-    const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
-    const roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
-    // no cuts: the camera flies into a surface and out of a matching one; radial zoom blur peaks at the hand-off
+    let p, l, roll = 0;
+    const t0 = SHOT_T[si], t1 = SHOT_T[si + 1];
+    if (s.inA && t < t0 + ZOOM.DUR) {          // zoom OUT of the opening surface
+      const d = ZOOM.NEAR * Math.exp(ZOOM.K * (t - t0));
+      p = s.inA.pt.clone().addScaledVector(s.inA.n, d); l = s.inA.pt.clone();
+    } else if (s.outA && t > t1 - ZOOM.DUR) {  // zoom IN to the closing surface (same rate)
+      const d = ZOOM.NEAR * Math.exp(ZOOM.K * (t1 - t));
+      p = s.outA.pt.clone().addScaledVector(s.outA.n, d); l = s.outA.pt.clone();
+    } else {
+      const u = warpV(s.T, t, s.v0, s.v1);
+      p = s.pc.getPoint(u); l = s.lc.getPoint(u);
+      const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
+      roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
+    }
     const fov = 80; let zoom = 0;
-    for (const c of CUTS.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 1 - d / TZ); }
+    for (const c of SHOT_T.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.6 * (1 - d / TZ)); }
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
     camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
-    const L = LOOK[si];
+    const L = LOOK[s.loc];
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
     W.sky.material.uniforms.top.value.set(L.sky); W.sky.material.uniforms.bot.value.set(L.skyBot);
     W.sky.position.copy(camera.position);
