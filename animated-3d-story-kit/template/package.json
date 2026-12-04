@@ -1,0 +1,21 @@
+{
+  "name": "animated-3d-story-template",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "still": "remotion still src/index.jsx GalvestonSample out/still.png --frame=300 --scale=0.5",
+    "render": "remotion render src/index.jsx GalvestonSample out/full_silent.mp4 --gl=angle --concurrency=4 --image-format=jpeg --jpeg-quality=92 --crf=17 --muted",
+    "mux": "remotion ffmpeg -y -i out/full_silent.mp4 -i public/voiceover.wav -map 0:v -map 1:a -c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart out/final.mp4",
+    "build": "npm run render && npm run mux"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^8.18.0",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/three": "^4.0.548",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.548",
+    "three": "^0.169.0"
+  }
+}
