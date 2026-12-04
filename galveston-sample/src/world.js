@@ -239,7 +239,10 @@ export function buildWorld() {
       screws.forEach((j, i) => j.setH(Math.max(0.02, L - 0.07), L * 8 + i));
       cribs.forEach((c) => c.show(Math.floor((L + 0.05) / 0.15)));
     });
-    A.screw3 = {pt: new THREE.Vector3(X - 1.8, 0.22 + 0.14, -1 + 0.95 + 0.07), n: new THREE.Vector3(0, 0, 1)};
+    // spare jackscrew standing in the foreground: the camera zooms out of it with the church already behind
+    { const sj = jackscrew(0.7); sj.group.position.set(X + 0.6, 0, 8.6); root.add(sj.group);
+      root.add(M(B(0.9, 0.12, 0.9), MAT.timber, [X + 0.6, 0.06, 8.6])); sj.group.position.y = 0.12; }
+    A.screw3 = {pt: new THREE.Vector3(X + 0.6, 0.12 + 0.22 + 0.35, 8.6 + 0.07), n: new THREE.Vector3(0, 0, 1)};
     // sand sacks in the foreground: the camera dives into the top one -> sand scene
     const pile = [[-0.35, 0, 0], [0.35, 0, 0.05], [0, 0.45, 0.02]].map(([dx, dy, dz], i) => { const sk = sack(170 + i, [X - 1.2 + dx, dy, 9.0 + dz]); sk.rotation.y = 0; root.add(sk); return sk; });
     { root.updateMatrixWorld(true); const rc = new THREE.Raycaster(new THREE.Vector3(X - 1.2, 0.78, 12), new THREE.Vector3(0, 0, -1));
@@ -383,7 +386,7 @@ export function buildWorld() {
 const V = (a) => new THREE.Vector3(...a);
 // Continuous camera. Each location opens by zooming OUT of a surface and ends by zooming IN to a matching one.
 // Both halves of a hand-off use the same exponential zoom (constant apparent zoom rate), so speed is equal on both sides.
-export const ZOOM = {NEAR: 0.09, D0: 1.2, DUR: 1.1};
+export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.5}; // slower: ~1.5x zoom per second
 ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) / ZOOM.DUR;
 const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
 export function shotPlan(A) {
@@ -391,17 +394,16 @@ export function shotPlan(A) {
   const shots = [
     {loc: 0, outA: A.sign0, keys: [
       {t: T[0], ...at(A.crate, 1.25, 0.15), r: 0},
-      {t: wordTime(0, 'badai'), p: [-3.5, 6, 11], l: [0.2, 0.8, -1.5], r: 0.06},
+      {t: wordTime(0, 'badai'), p: [-1.6, 3.6, 8.2], l: [0.6, 0.8, -1.5], r: 0.04},
       {t: T[1] - D, ...at(A.sign0, D0), r: 0}]},
     {loc: 2, inA: A.banner, outA: A.screw2, keys: [
       {t: T[1] + D, ...at(A.banner, D0), r: 0},
-      {t: wordTime(1, 'pergi', 'end'), p: [75.0, 1.65, 7.4], l: [74.8, 1.7, 2.6], r: -0.02},
-      {t: wordTime(2, 'dua'), p: [79.4, 2.8, 9.8], l: [79.9, 1.9, 0.6], r: 0.02},
+      {t: 7.3, p: [75.0, 1.7, 7.2], l: [74.9, 1.75, 2.6], r: -0.02},
+      {t: wordTime(2, 'dua'), p: [78.9, 2.2, 7.8], l: [79.6, 1.8, 0.3], r: 0.02},
       {t: T[2] - D, ...at(A.screw2, D0), r: 0}]},
     {loc: 3, inA: A.screw3, outA: A.sack, keys: [
       {t: T[2] + D, ...at(A.screw3, D0), r: 0},
-      {t: wordTime(3, 'tiga'), p: [120.6, 2.5, 8.6], l: [120.8, 2.6, 0], r: 0.02},
-      {t: wordTime(3, 'naik'), p: [119.6, 3.6, 14.2], l: [119.9, 5.6, -1], r: 0},
+      {t: 13.3, p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
       {t: T[3] - D, ...at(A.sack, D0), r: 0}]},
     {loc: 4, inA: A.sand, keys: [
       {t: T[3] + D, ...at(A.sand, D0), r: 0},
