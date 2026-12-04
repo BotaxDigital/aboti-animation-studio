@@ -1,35 +1,83 @@
 {
- "total": 22.623,
+ "total": 59.996,
  "sentences": [
   {
    "i": 0,
    "text": "Tahun sembilan belas ratus, badai meratakan kota Galveston, Texas.",
    "start": 0.0,
-   "end": 4.61
+   "end": 4.986
   },
   {
    "i": 1,
-   "text": "Tapi warganya menolak pergi.",
-   "start": 5.81,
-   "end": 7.521
+   "text": "Lebih dari enam ribu orang tewas dalam satu malam.",
+   "start": 5.836,
+   "end": 9.248
   },
   {
    "i": 2,
-   "text": "Lalu mereka mendongkrak dua ribu seratus lima puluh enam bangunan.",
-   "start": 7.801,
-   "end": 11.758
+   "text": "Tapi warganya menolak pergi.",
+   "start": 10.648,
+   "end": 12.496
   },
   {
    "i": 3,
-   "text": "Gereja Santo Patrick, tiga ribu ton, naik satu setengah meter.",
-   "start": 12.958,
-   "end": 17.252
+   "text": "Lalu mereka mendongkrak dua ribu seratus lima puluh enam bangunan.",
+   "start": 13.346,
+   "end": 17.615
   },
   {
    "i": 4,
+   "text": "Rumah demi rumah diangkat, dengan penghuninya masih di dalam.",
+   "start": 18.465,
+   "end": 22.379
+  },
+  {
+   "i": 5,
+   "text": "Gereja Santo Patrick, tiga ribu ton, naik satu setengah meter.",
+   "start": 23.779,
+   "end": 28.378
+  },
+  {
+   "i": 6,
+   "text": "Misa tetap berjalan selama gereja diangkat.",
+   "start": 29.228,
+   "end": 32.085
+  },
+  {
+   "i": 7,
+   "text": "Kapal keruk memompa pasir dari teluk lewat pipa panjang.",
+   "start": 33.485,
+   "end": 37.266
+  },
+  {
+   "i": 8,
    "text": "Jadi, kota itu kini berdiri di atas pasir dari teluk.",
-   "start": 18.452,
-   "end": 21.923
+   "start": 38.116,
+   "end": 41.89
+  },
+  {
+   "i": 9,
+   "text": "Di tepi laut, mereka juga membangun tembok setinggi lima meter.",
+   "start": 43.29,
+   "end": 47.408
+  },
+  {
+   "i": 10,
+   "text": "Tahun sembilan belas lima belas, badai besar datang lagi.",
+   "start": 48.258,
+   "end": 52.202
+  },
+  {
+   "i": 11,
+   "text": "Kali ini, tembok itu bertahan.",
+   "start": 53.052,
+   "end": 55.31
+  },
+  {
+   "i": 12,
+   "text": "Galveston tidak pernah menyerah.",
+   "start": 56.16,
+   "end": 58.246
   }
  ]
 }

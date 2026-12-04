@@ -314,10 +314,15 @@ export function facade({w, h, gable = 0, depth = 0.3, mat, windows = [], door = 
   if (door) { // recessed door with panels
     const dm = door.mat || MAT.woodDark;
     const dh = door.h - (door.arch ? door.w / 2 * 0.2 : 0.02);
+    if (door.open) { // two leaves swung inward
+      for (const sd of [-1, 1]) { const hg = new THREE.Group(); hg.position.set(door.x + sd * door.w / 2, 0, -depth - 0.05); hg.rotation.y = -sd * 1.3; g.add(hg);
+        hg.add(M(B(door.w / 2 - 0.02, dh * 0.85, 0.07), dm, [-sd * door.w / 4, dh * 0.85 / 2, 0])); }
+    } else {
     g.add(M(B(door.w - 0.02, dh, 0.08), dm, [door.x, dh / 2, -depth - 0.05]));
     for (const yy of [0.28, 0.68]) g.add(M(B(door.w * 0.32, dh * 0.28, 0.04), dm, [door.x - door.w * 0.2, dh * yy, -depth + 0.01], [0, 0, 0], {hull: 0, lw: 1.5}));
     for (const yy of [0.28, 0.68]) g.add(M(B(door.w * 0.32, dh * 0.28, 0.04), dm, [door.x + door.w * 0.2, dh * yy, -depth + 0.01], [0, 0, 0], {hull: 0, lw: 1.5}));
     g.add(M(new THREE.SphereGeometry(0.045, 8, 6), MAT.iron, [door.x + door.w * 0.36, dh * 0.5, -depth + 0.02], [0, 0, 0], {hull: 0, edges: false}));
+    }
     g.add(M(B(door.w + 0.3, 0.12, 0.5), tm, [door.x, -0.0 + 0.06, 0.15])); // step
   }
   if (cornice) {
@@ -515,9 +520,11 @@ export function ground(w, d, mat, y = 0) {
 // Floodwater: a finely divided surface moved by several travelling waves (heights + normals recomputed each frame),
 // glossy murky water that reflects the sky, with drifting silt patches and ripples in its texture.
 const WAVES = [[0.07, 5.5, 0.9, 0.3], [0.045, 3.1, 1.3, 2.1], [0.03, 1.7, 1.9, -0.9], [0.018, 0.9, 2.6, 1.2], [0.012, 0.55, 3.4, -2.2]];
-export function waveH(x, z, t) {
+// amp scales the wind chop; swell adds a long storm swell rolling toward -z (onto the seawall)
+export function waveH(x, z, t, amp = 1, swell = 0) {
   let h = 0;
-  for (const [a, L, sp, dir] of WAVES) { const k = 6.2832 / L; h += a * Math.sin((x * Math.cos(dir) + z * Math.sin(dir)) * k - t * sp * k * 0.35); }
+  for (const [a, L, sp, dir] of WAVES) { const k = 6.2832 / L; h += amp * a * Math.sin((x * Math.cos(dir) + z * Math.sin(dir)) * k - t * sp * k * 0.35); }
+  if (swell) { const k = 6.2832 / 9; const ph = -z * k - t * 1.4 + Math.sin(x * 0.15) * 0.6; h += swell * (Math.pow(0.5 + 0.5 * Math.sin(ph), 2.2) - 0.3); }
   return h;
 }
 export function waterSurface(w, d, {color = '#4e6559', seg = 160} = {}) {
@@ -530,9 +537,9 @@ export function waterSurface(w, d, {color = '#4e6559', seg = 160} = {}) {
   const mat = new THREE.MeshPhysicalMaterial({color, map: tex, bumpMap: rip, bumpScale: 0.6, roughness: 0.12, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 1.2});
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
   const base = geo.attributes.position.array.slice();
-  m.userData.update = (t) => {
+  m.userData.update = (t, amp = 1, swell = 0) => {
     const a = geo.attributes.position.array, ox = m.position.x, oz = m.position.z;
-    for (let i = 0; i < a.length; i += 3) a[i + 1] = waveH(base[i] + ox, base[i + 2] + oz, t);
+    for (let i = 0; i < a.length; i += 3) a[i + 1] = waveH(base[i] + ox, base[i + 2] + oz, t, amp, swell);
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
     tex.offset.set(t * 0.006, t * 0.011); rip.offset.set(t * 0.05, t * 0.03);
   };

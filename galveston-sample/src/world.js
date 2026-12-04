@@ -6,8 +6,13 @@ import {
 } from './kit.js';
 import {makeCharacter} from './char.js';
 import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
-import {CUTS, TOTAL, wordTime, ramp, ease} from './timing.js';
-export const SHOT_T = [0, CUTS[1], CUTS[3], CUTS[4], TOTAL]; // 4 locations, 3 seamless zoom hand-offs
+import {CUTS, TOTAL, S, wordTime, ramp, ease} from './timing.js';
+// 5 locations (flood, street, church, sand, seawall) with 4 seamless dive hand-offs at these sentence gaps
+export const SHOT_T = [0, CUTS[2], CUTS[5], CUTS[7], CUTS[9], TOTAL];
+export const SHOT_LOC = [0, 2, 3, 4, 1];
+// 1915 storm at the seawall: 0 = calm, 1 = full storm
+export const STORM = {key: '#a7b0b8', ki: 0.55, sky: '#4a535c', skyBot: '#7c858a', fog: '#6e777b', hemiS: '#8d979c', hemiG: '#3d3a37', hi: 0.95, near: 8, far: 48};
+export const stormK = (t) => ramp(t, S[10].start - 0.6, S[10].start + 1.6) * (1 - ramp(t, S[11].end + 0.3, S[12].start + 1.2));
 
 export const LOC = [0, 40, 80, 120, 160];
 
@@ -47,7 +52,7 @@ function liftableHouse(x, z, color, seed, root) {
     cb.show(Math.floor((L + 0.05) / 0.15));
   };
   set(0, 0);
-  return {group: g, set};
+  return {group: g, set, top};
 }
 
 function debrisHeap(root, x, z, seed, n = 22, spread = 2.2) {
@@ -92,7 +97,7 @@ export function buildWorld() {
   {
     const X = LOC[0];
     const water = waterSurface(70, 70); water.position.set(X, 0.32, -12); root.add(water);
-    anim.push((t) => water.userData.update(t));
+    anim.push((t, cam) => { if (Math.abs(cam.x - X) < 30) water.userData.update(t); });
     // broken houses, tilted and sunk
     const h1 = house({color: '#b8a88a', seed: 101, body: 4}); h1.position.set(X - 6, -0.9, -6); h1.rotation.set(0.05, 0.35, 0.16); root.add(h1);
     const h2 = house({color: '#a9b4a2', seed: 102, body: 4, chimney: false}); h2.position.set(X + 7.5, -1.4, -9); h2.rotation.set(-0.04, -0.4, -0.22); root.add(h2);
@@ -129,46 +134,96 @@ export function buildWorld() {
     for (let i = 0; i < 5; i++) { const c = cloud(rc, '#a8acad'); c.position.set(X - 40 + i * 20, 24 + rc() * 8, -70 - rc() * 20); root.add(c); }
   }
 
-  // ===== L1: townspeople refuse to leave =====
+  // ===== L1: the seawall (1902-04), and the 1915 storm it held back =====
   {
     const X = LOC[1];
-    { const pw = plankWalk(14, 1.8); pw.position.set(X, 0, 0.5); root.add(pw); }
-    const hA = house({color: '#c9b48a', seed: 111, body: 4}); hA.position.set(X - 2.1, 0, -1.4); root.add(hA);
-    const hB = house({color: '#a7b7a2', seed: 112, body: 4}); hB.position.set(X + 1.9, 0, -1.4); root.add(hB);
-    const hC = house({color: '#d0a98c', seed: 113, body: 4}); hC.position.set(X + 5.9, 0, -1.4); root.add(hC);
-    const bn = banner('KAMI TETAP DI SINI', {w: 3.3, h: 0.75, pole: 3.55, seed: 61, size: 116});
-    bn.group.position.set(X - 0.05, 0.2, -0.35); root.add(bn.group);
-    A.banner = {pt: new THREE.Vector3(X - 0.95, 0.2 + 3.025 + 0.25, -0.35), n: new THREE.Vector3(0, 0, 1)};
-    A.doorB = {pt: new THREE.Vector3(X + 1.9 + 0.748, 1.03, -1.4 - 0.31), n: new THREE.Vector3(0, 0, 1)};
-    anim.push((t) => bn.wave(t));
-    const people = [
-      {x: X - 0.95, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3},
-      {x: X - 0.05, hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', glasses: true, seed: 4, hair: '#3a2a22', tie: '#2f5a4a'},
-      {x: X + 0.85, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a'},
-    ];
-    for (const p of people) { const c = makeCharacter(p); c.root.position.set(p.x, 0.23, 0.55); root.add(c.root); chars.push(c); }
-    const lp = lampPost(); lp.position.set(X + 3.5, 0, 1.7); root.add(lp);
-    const fb = barrel(62); fb.position.set(X - 2.55, 0, 2.65); root.add(fb);
-    debrisHeap(root, X - 4.8, 1.0, 12, 12, 1.4);
-    const cr = crate(null, {s: 0.7, seed: 63}); cr.position.set(X + 2.2, 0.2, 0.2); root.add(cr);
-    backdropRow(root, X, 202);
-    const rc = rng(302);
-    for (let i = 0; i < 4; i++) { const c = cloud(rc); c.position.set(X - 30 + i * 22, 26 + rc() * 8, -80); root.add(c); }
+    // concrete seawall with a curved (concave) sea face, 5.2 m high, running along x; sea is toward +z
+    const concrete = painted('#bdb6a8', 181, [0.25, 0.25], (g, w, h, r) => {
+      for (let y = 0; y < h; y += 40) { g.fillStyle = 'rgba(60,55,50,0.18)'; g.fillRect(0, y, w, 2); }          // formwork lifts
+      for (let i = 0; i < 40; i++) { const x = r() * w; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(70,75,70,0)'); gr.addColorStop(1, 'rgba(70,75,70,0.22)'); g.fillStyle = gr; g.fillRect(x, r() * h * 0.5, 3 + r() * 10, h); } // salt and water streaks
+      for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '90,85,78' : '235,230,220'},0.3)`; g.fillRect(r() * w, r() * h, 2, 2); } // aggregate
+    }, 1, {bumpScale: 2, w: 1024});
+    const prof = new THREE.Shape();
+    const P = [[-2.2, 0], [2.6, 0], [2.6, 0.5]];
+    for (let i = 1; i <= 16; i++) { const u = i / 16; const z = (1 - u) * (1 - u) * 2.6 + 2 * (1 - u) * u * 0.3 + u * u * 0.45; const y = (1 - u) * (1 - u) * 0.5 + 2 * (1 - u) * u * 0.8 + u * u * 5.0; P.push([z, y]); }
+    P.push([0.75, 5.2], [-2.2, 5.2]);
+    prof.moveTo(-P[0][0], P[0][1]); for (const [z, y] of P.slice(1)) prof.lineTo(-z, y);
+    const wg = new THREE.ExtrudeGeometry(prof, {depth: 38, bevelEnabled: false, curveSegments: 4}); wg.rotateY(Math.PI / 2); wg.translate(X - 19, 0, 0);
+    root.add(M(wg, concrete, [0, 0, 0], [0, 0, 0], {hull: 0.02, lw: 2, thresh: 40}));
+    // land behind the wall at the raised grade, walkway, rail posts
+    root.add(M(B(38, 5.2, 40), MAT.sand, [X, 2.6, -22.2], [0, 0, 0], {hull: 0, lw: 1.6}));
+    for (let x = X - 18; x < X + 19; x += 2) root.add(M(B(0.12, 0.9, 0.12), MAT.iron, [x, 5.65, 0.35], [0, 0, 0], {hull: 0.006, lw: 1.2}));
+    root.add(M(B(38, 0.08, 0.08), MAT.iron, [X, 6.05, 0.35], [0, 0, 0], {hull: 0, lw: 1.2}));
+    // town on the raised ground behind the wall
+    for (const [x, c, sd] of [[X - 7, '#c9b48a', 191], [X - 2.5, '#a7b7a2', 192], [X + 2.2, '#d6b08f', 193], [X + 6.8, '#c7c0b0', 194]]) { const h = house({color: c, seed: sd, body: 4}); h.position.set(x, 5.2, -7.5); root.add(h); }
+    { const r = rng(206); for (let x = X - 16; x < X + 16; x += 5 + r() * 2) { const h = farHouse(r, ['#c9b48a', '#b7c2a8', '#d2a98a', '#c7c0b0'][Math.floor(r() * 4)]); h.position.set(x, 5.2, -18 - r() * 8); root.add(h); } }
+    // sand beach sloping down to the sea, granite riprap at the toe
+    const beach = M(B(38, 0.6, 14), MAT.sand, [X, 0.3, 8.8], [Math.atan(1.3 / 11.6), 0, 0], {hull: 0, lw: 1.4});
+    beach.position.y = 0.25; root.add(beach);
+    { const r = rng(195); for (let i = 0; i < 70; i++) { const sz = 0.22 + r() * 0.35; const rk = M(new THREE.DodecahedronGeometry(sz, 0), painted(['#7c7770', '#6a6560', '#8b857b'][i % 3], 196 + (i % 3), [1, 1], null, 1.2), [X - 18 + r() * 36, 0.5 + sz * 0.3, 2.9 + r() * 1.2], [r() * 3, r() * 3, r() * 3], {hull: 0.012, edges: false}); rk.scale.y = 0.7; root.add(rk); } }
+    // tide staff with a 5 m scale standing against the wall
+    const staff = new THREE.Group(); staff.position.set(X + 2.2, 0, 2.75); root.add(staff);
+    const scaleTex = paintTex('#f1e6cf', {seed: 197, w: 64, h: 640, wear: 0.6, draw: (g, w, h) => { for (let m = 0; m < 5; m++) { g.fillStyle = m % 2 ? '#f1e6cf' : '#8c2f2a'; g.fillRect(0, h - (m + 1) * 128, w, 128); g.fillStyle = '#351f22'; g.font = 'bold 40px Georgia'; g.textAlign = 'center'; g.fillText(String(m + 1), w / 2, h - (m + 1) * 128 + 30); } }});
+    staff.add(M(B(0.2, 5.2, 0.08), [MAT.wood, MAT.wood, MAT.wood, MAT.wood, toon('#fff', {map: scaleTex}), MAT.wood], [0, 2.6, 0]));
+    const mark = signBoard(['5 METER'], {w: 1.3, h: 0.42, post: 0, size: 150, seed: 198}); mark.position.set(X + 2.2, 5.0, 2.82); mark.scale.setScalar(1); root.add(mark);
+    // people on the wall walk
+    for (const [x, o] of [[X - 3.2, {hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 51}], [X - 2.3, {hat: 'none', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 52, hair: '#3a2a22', tie: '#f1e6cf'}], [X + 4.8, {hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 53, hatColor: '#6a5440'}]]) {
+      const c = makeCharacter(o); c.root.position.set(x, 5.2, -0.6); root.add(c.root); chars.push(c);
+    }
+    // the sea: calm, then the 1915 storm swell rolls in and bursts on the wall
+    const sea = waterSurface(38, 66, {color: '#6a8a88', seg: 150}); sea.position.set(X, 0.32, 43); root.add(sea);
+    const sprayN = 380, sprayPos = new Float32Array(sprayN * 3), sprayD = [];
+    { const r = rng(199); for (let i = 0; i < sprayN; i++) sprayD.push({x: X - 15 + r() * 30, ph: r(), h: 2.0 + r() * 4.5, dz: 0.2 + r() * 1.4, sx: (r() - 0.5) * 1.2}); }
+    const sprayGeo = new THREE.BufferGeometry(); sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+    const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(240,245,245,0.5)'); gr.addColorStop(1, 'rgba(240,245,245,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+    const sprayMat = new THREE.PointsMaterial({map: puff, size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, color: '#eef3f3'});
+    const spray = new THREE.Points(sprayGeo, sprayMat); spray.frustumCulled = false; root.add(spray);
+    // rain streaks around the camera
+    const rainN = 900, rainPos = new Float32Array(rainN * 6), rr = rng(200), rainSeed = [];
+    for (let i = 0; i < rainN; i++) rainSeed.push([rr() * 16 - 8, rr() * 10, rr() * 16 - 8, rr()]);
+    const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainMat = new THREE.LineBasicMaterial({color: '#d6dde0', transparent: true, opacity: 0, fog: false});
+    const rain = new THREE.LineSegments(rainGeo, rainMat); rain.frustumCulled = false; scene.add(rain);
+    A.beach = {pt: new THREE.Vector3(X + 1, 0.9 - 1.3 * (2.6 / 11.6) + 0.02, 5.0), n: new THREE.Vector3(0, 0.6, 0.8)};
+    anim.push((t, cam) => {
+      const k = stormK(t), near = Math.abs(cam.x - X) < 30;
+      if (near) sea.userData.update(t, 1 + 2.5 * k, 0.6 * k);
+      sprayMat.opacity = 0.38 * k; spray.visible = k > 0.02 && near;
+      for (let i = 0; i < sprayN; i++) { // bursts up the curved face when the swell hits the wall, then falls back as mist
+        const d = sprayD[i]; const u = ((t * 1.4 / 6.2832) + d.ph * 0.5 + d.x * 0.024) % 1; const v = Math.min(1, u / 0.55);
+        const y = u < 0.55 ? 0.6 + Math.sin(v * Math.PI * 0.5) * d.h - Math.max(0, v - 0.6) * d.h * 0.8 : -5;
+        sprayPos[i * 3] = d.x + d.sx * v; sprayPos[i * 3 + 1] = y; sprayPos[i * 3 + 2] = 2.3 + v * d.dz;
+      }
+      sprayGeo.attributes.position.needsUpdate = true;
+      rainMat.opacity = 0.45 * k; rain.visible = k > 0.02 && near;
+      if (rain.visible) for (let i = 0; i < rainN; i++) {
+        const [x, y, z, ph] = rainSeed[i]; const yy = ((y - t * 14 - ph * 10) % 10 + 10) % 10 - 4;
+        rainPos.set([cam.x + x, cam.y + yy, cam.z + z, cam.x + x - 0.06, cam.y + yy - 0.45, cam.z + z + 0.04], i * 6);
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+    });
+    const rc = rng(301);
+    for (let i = 0; i < 5; i++) { const c = cloud(rc); c.position.set(X - 40 + i * 20, 26 + rc() * 8, 60 + rc() * 20); root.add(c); }
   }
 
   // ===== L2: whole streets jacked up =====
   {
     const X = LOC[2];
-    const t0 = wordTime(2, 'mendongkrak');
+    const t0 = wordTime(3, 'mendongkrak');
     const hs = [[X - 3.9, '#c9b48a', 121], [X, '#b5c2ae', 122], [X + 3.9, '#d6b08f', 123]].map(([x, c, s]) => liftableHouse(x, -0.6, c, s, root));
     hs.forEach((h, i) => anim.push((t) => {
-      const k = ramp(t, t0 + i * 0.35, CUTS[3] - 0.1 + i * 0.1);
+      const k = ramp(t, t0 + i * 0.35, CUTS[5] - 1.6 + i * 0.1);
       h.set(1.5 * k, k * 9);
     }));
     const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
     worker.root.position.set(X - 2.2, 0, 1.5); root.add(worker.root); chars.push(worker);
     const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
     worker2.root.position.set(X + 0.3, 0, 2.2); root.add(worker2.root); chars.push(worker2);
+    // a family stays on the porch while their house goes up ("penghuninya masih di dalam")
+    for (const [px, pz, o] of [[0.45, 0.62, {hat: 'none', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 24, hair: '#3a2a22', tie: '#f1e6cf'}], [0.95, 0.75, {hat: 'none', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 25, scale: 0.66}], [1.35, 0.6, {hat: 'bowler', jacket: '#5e4a3a', jacket2: '#4a392c', seed: 26}]]) {
+      const c = makeCharacter(o); c.root.position.set(px, 0.47, pz); hs[2].top.add(c.root); chars.push(c);
+    }
+    A.screw2b = {pt: new THREE.Vector3(X + 3.9 - 1.25, 0.9, -0.6 + 0.45 + 0.07), n: new THREE.Vector3(0, 0, 1)};
     // the number sign swings up on its number word
     const sg = signBoard(['2.156', 'BANGUNAN'], {w: 1.6, h: 0.95, post: 0.45, size: [190, 110], seed: 71});
     const hinge = new THREE.Group(); hinge.position.set(X + 1.95, 0, 2.9); hinge.add(sg); root.add(hinge);
@@ -185,7 +240,7 @@ export function buildWorld() {
     A.screw2 = {pt: new THREE.Vector3(X - 1.25, 0.9, -0.6 + 0.45 + 0.07), n: new THREE.Vector3(0, 0, 1)};
     A.door2 = {pt: new THREE.Vector3(X + 0.748 - 0.25, 0.35 + 1.62, -0.6 - 0.31), n: new THREE.Vector3(0, 0, 1)};
     A.sign2 = {pt: new THREE.Vector3(X + 1.95 - 0.6, 0.925, 2.9 + 0.041), n: new THREE.Vector3(0, 0, 1)};
-    const tn = wordTime(2, 'dua');
+    const tn = wordTime(3, 'dua');
     anim.push((t) => { const k = ramp(t, tn - 0.15, tn + 0.45); hinge.rotation.x = -Math.PI / 2 * (1 - k) + Math.sin(Math.max(0, t - tn - 0.45) * 9) * 0.04 * Math.exp(-Math.max(0, t - tn - 0.45) * 3); hinge.visible = t > tn - 0.3; });
     // timber pile in the foreground (right)
     for (let i = 0; i < 6; i++) root.add(M(B(2.4, 0.2, 0.22), MAT.timber, [X + 3.6, 0.1 + Math.floor(i / 3) * 0.2, 4.7 + (i % 3) * 0.24], [0, 0.15, 0]));
@@ -213,7 +268,7 @@ export function buildWorld() {
         {x: -3, y: 6.6, w: 0.8, h: 1.6, arch: true, pointed: true, noLintel: true},
         {x: 3, y: 6.6, w: 0.8, h: 1.6, arch: true, pointed: true, noLintel: true},
       ],
-      door: {x: 0, w: 1.9, h: 3.4, arch: true, pointed: true}});
+      door: {x: 0, w: 1.9, h: 3.4, arch: true, pointed: true, open: true}});
     f.position.y = 0.6; church.add(f);
     church.add(M(B(W + 0.4, 0.6, BD + 1), stoneTrim, [0, 0.3, -BD / 2]));  // stone plinth (lifts with church)
     for (const sx of [-1, 1]) church.add(M(B(0.7, H + 0.6, 0.7), stoneTrim, [sx * (W / 2 + 0.05), (H + 0.6) / 2 + 0.3, 0.05])); // buttresses
@@ -236,13 +291,28 @@ export function buildWorld() {
     const screws = xs.map((x) => { const j = jackscrew(0.05); j.group.position.set(x, 0, 0.95); g.add(j.group); return j; });
     const cribs = [-5.3, 5.3].map((x) => { const c = crib(11, 1.0); c.group.position.set(x, 0, 0.7); g.add(c.group); return c; });
     g.add(M(B(W + 0.6, 0.22, 1), MAT.brick, [0, 0.11, -0.8])); // old foundation line
-    const tA = CUTS[3] + 0.25, tB = CUTS[4] - 1.55;
+    const tA = CUTS[5] + 0.25, tB = CUTS[7] - 1.2;
     anim.push((t) => {
       const L = 0.35 + 1.15 * ramp(t, tA, tB);
       church.position.y = L;
       screws.forEach((j, i) => j.setH(Math.max(0.02, L - 0.07), L * 8 + i));
       cribs.forEach((c) => c.show(Math.floor((L + 0.05) / 0.15)));
     });
+    // Mass goes on inside while the church rises: warm candlelit nave seen through the door, priest and people
+    { const nave = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({map: paintTex('#6b3f26', {seed: 136, w: 256, h: 256, wear: 0.2, draw: (gg, w, h) => { const gr = gg.createRadialGradient(w / 2, h * 0.45, 4, w / 2, h * 0.45, w * 0.6); gr.addColorStop(0, 'rgba(255,222,165,1)'); gr.addColorStop(0.6, 'rgba(220,150,80,0.8)'); gr.addColorStop(1, 'rgba(120,70,40,0.5)'); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); gg.fillStyle = 'rgba(70,40,25,0.8)'; gg.fillRect(w * 0.42, h * 0.2, w * 0.16, h * 0.5); gg.fillStyle = 'rgba(240,210,140,0.9)'; gg.fillRect(w * 0.47, h * 0.24, w * 0.06, h * 0.2); gg.fillRect(w * 0.42, h * 0.29, w * 0.16, h * 0.05); }})}));
+      nave.position.set(0, 0.6 + 1.8, -2.6); church.add(nave);
+      const flame = new THREE.MeshBasicMaterial({color: '#ffd37a'});
+      for (const cx of [-0.7, -0.35, 0.35, 0.7]) { church.add(M(C(0.035, 0.035, 0.35, 8), MAT.cream, [cx, 0.6 + 1.25, -2.2], [0, 0, 0], {hull: 0.004, edges: false})); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flame); fl.position.set(cx, 0.6 + 1.46, -2.2); fl.scale.y = 1.8; church.add(fl); }
+      church.add(M(B(1.6, 1.0, 0.5), MAT.cream, [0, 0.6 + 0.5, -2.35])); // altar
+      for (const [px, pz, o] of [[0.05, -1.45, {hat: 'none', jacket: '#1f1b1e', jacket2: '#151215', seed: 36, hair: '#6b6b6b', tie: '#f4f1ea'}], [-0.62, -0.95, {hat: 'none', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 37, hair: '#3a2a22', scale: 0.92}], [0.6, -1.0, {hat: 'none', jacket: '#5d6b45', jacket2: '#47532f', seed: 38, hair: '#5a3424', scale: 0.9}]]) {
+        const c = makeCharacter(o); c.root.position.set(px, 0.6, pz); church.add(c.root); chars.push(c);
+      }
+    }
+    // sacks by the steps: the camera dives into the top one -> sand scene
+    { const pile2 = [[-0.35, 0, 0], [0.35, 0, 0.05], [0, 0.45, 0.02]].map(([dx, dy, dz], i) => { const sk = sack(175 + i, [X + 2.0 + dx, dy, 2.8 + dz]); sk.rotation.y = 0; root.add(sk); return sk; });
+      root.updateMatrixWorld(true); const rc2 = new THREE.Raycaster(new THREE.Vector3(X + 2.0, 0.78, 6), new THREE.Vector3(0, 0, -1));
+      const hit = rc2.intersectObject(pile2[2], false)[0];
+      A.sack2 = {pt: hit ? hit.point.clone() : new THREE.Vector3(X + 2.0, 0.78, 3.0), n: new THREE.Vector3(0, 0, 1)}; }
     // spare jackscrew standing in the foreground: the camera zooms out of it with the church already behind
     { const sj = jackscrew(0.7); sj.group.position.set(X + 0.6, 0, 8.6); root.add(sj.group);
       root.add(M(B(0.9, 0.12, 0.9), MAT.timber, [X + 0.6, 0.06, 8.6])); sj.group.position.y = 0.12; }
@@ -260,7 +330,7 @@ export function buildWorld() {
     // 3.000 TON board swings up on "tiga ribu ton"
     const sg = signBoard(['3.000 TON'], {w: 1.9, h: 0.7, post: 0.7, size: 170, seed: 134});
     const hinge = new THREE.Group(); hinge.position.set(X + 3.7, 0, 3.0); hinge.rotation.y = -0.2; hinge.add(sg); root.add(hinge);
-    const tn = wordTime(3, 'tiga');
+    const tn = wordTime(5, 'tiga');
     anim.push((t) => { const k = ramp(t, tn - 0.15, tn + 0.45); hinge.children[0].rotation.x = -Math.PI / 2 * (1 - k); hinge.visible = t > tn - 0.3; });
     // foreground crate + screw parts near the lens
     const fc = crate(null, {s: 0.8, seed: 135}); fc.position.set(X - 4.6, 0, 4.6); fc.rotation.y = 0.3; root.add(fc);
@@ -312,7 +382,7 @@ export function buildWorld() {
     man.root.position.set(X + 0.5, 1.85, 0.7); root.add(man.root); chars.push(man);
     A.sand = {pt: new THREE.Vector3(X - 0.3, 2.0, 3.2 + 0.27), n: new THREE.Vector3(0, 0, 1)}; // falling sand stream from the bay pipe
     A.door4 = {pt: new THREE.Vector3(X - 2.4 + 0.748, 1.8 + 1.03, -1.2 - 0.31), n: new THREE.Vector3(0, 0, 1)};
-    const tS = wordTime(4, 'kini'), tE = wordTime(4, 'teluk', 'end');
+    const tS = wordTime(7, 'memompa'), tE = wordTime(8, 'teluk', 'end');
     anim.push((t) => {
       const k = ramp(t, tS - 0.6, tE + 0.2);
       const lvl = 0.05 + 1.5 * k;
@@ -322,6 +392,29 @@ export function buildWorld() {
       streamTex.offset.y = t * 1.6; // sand pours down
       for (const gr of grains) { const u = (t * gr.userData.v + gr.userData.ph) % 1; const rr = 0.3 + u * 0.7;
         gr.position.set(X - 0.3 + Math.cos(gr.userData.a) * rr, bot - 0.35 + Math.sin(u * Math.PI) * 0.35, 3.2 + Math.sin(gr.userData.a) * rr); }
+    });
+    A.mound = {pt: new THREE.Vector3(X - 0.3, 1.95, 3.1 + 0.75), n: new THREE.Vector3(0, 0.6, 0.8)};
+    // the bay with the dredge pumping sand into the pipe
+    const bay = waterSurface(60, 70, {color: '#4b6a6a', seg: 120}); bay.position.set(X + 44, 0.32, 0); root.add(bay);
+    anim.push((t, cam) => { if (Math.abs(cam.x - X) < 30) bay.userData.update(t, 0.8); });
+    const dr = new THREE.Group(); dr.position.set(X + 21, 0, 3.2); root.add(dr);
+    const hullMat = painted('#4d3a30', 154, [2, 1], drawWood, 1.2);
+    dr.add(M(B(8, 1.3, 3.4), hullMat, [0, 0.5, 0]));
+    dr.add(M(B(8.1, 0.12, 3.5), MAT.woodDark, [0, 1.15, 0], [0, 0, 0], {hull: 0.008, lw: 1.6}));
+    dr.add(M(B(3.2, 2.0, 2.6), painted('#d9cdb4', 155, [1, 1], drawSiding, 0.8), [1.2, 2.2, 0]));
+    dr.add(M(B(3.5, 0.15, 2.9), MAT.roof, [1.2, 3.25, 0]));
+    for (const wx of [0.2, 1.2, 2.2]) dr.add(M(B(0.5, 0.6, 0.04), MAT.glass, [wx, 2.4, 1.31], [0, 0, 0], {hull: 0, lw: 1.2}));
+    const stack = M(C(0.32, 0.36, 2.6, 14), painted('#2f2b2d', 156, [1, 1], null, 0.8), [2.0, 4.4, 0]); dr.add(stack);
+    dr.add(M(C(0.38, 0.38, 0.25, 14), toon('#a3352c'), [2.0, 5.2, 0], [0, 0, 0], {hull: 0.006, edges: false}));
+    for (const sx of [-1, 1]) dr.add(M(B(0.18, 4.2, 0.18), MAT.timber, [-2.6, 2.9, sx * 0.9], [sx * 0.2, 0, -0.35]));          // A-frame
+    dr.add(M(B(0.18, 0.18, 2.0), MAT.timber, [-1.9, 4.85, 0]));
+    dr.add(M(C(0.25, 0.25, 4.5, 12), MAT.iron, [-4.6, 0.4, 0], [0, 0, 1.1]));                                                      // suction ladder into the water
+    // pipe from the trestle end down to the dredge
+    root.add(M(C(0.34, 0.34, 5.6, 16), pipeMat, [X + 17.9, 2.6, 3.2], [0, 0, 1.08]));
+    const smoke = []; { const sr = rng(157); for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 1), new THREE.MeshStandardMaterial({color: '#6f6a69', roughness: 1, transparent: true, opacity: 0.5, depthWrite: false})); m.userData.ph = i / 14 + sr() * 0.05; root.add(m); smoke.push(m); } }
+    anim.push((t) => {
+      dr.position.y = waveH(X + 21, 3.2, t, 0.8) * 0.7; dr.rotation.z = (waveH(X + 18, 3.2, t, 0.8) - waveH(X + 24, 3.2, t, 0.8)) * 0.15;
+      for (const m of smoke) { const u = (t * 0.25 + m.userData.ph) % 1; m.position.set(X + 23 - u * 3.5, 5.4 + u * 4.5, 3.2 + Math.sin(u * 5) * 0.4); m.scale.setScalar(0.5 + u * 2.2); m.material.opacity = 0.55 * (1 - u); }
     });
     // foreground barrel near lens
     const fb = barrel(153); fb.position.set(X - 4.0, 0, 5.2); root.add(fb);
@@ -340,17 +433,6 @@ export function buildWorld() {
     add(barrel(54), [X + 3.2, 0.1, 3.8], 0.4, 0, 1.5);
     add(M(B(0.9, 2.0, 0.08), MAT.woodDark, [0, 0, 0]), [X + 5.5, 0.36, 0.6], 0.5, 0, -Math.PI / 2 + 0.05); // floating door
     add(stones(61, X + 1, -1, 8, 3), [0, 0.28, 0]);
-  }
-  { // L1 street
-    const X = LOC[1];
-    add(ruts(X - 20, X + 20, 4.4, 1), [0, 0, 0]);
-    add(wagon(2), [X + 4.4, 0, 3.8], -0.35);
-    for (const [x, z, s2] of [[X - 1.4, 4.6, 0.8], [X + 1.8, 6.2, 1.1], [X - 4.6, 6.8, 0.9]]) root.add(puddle(70 + x, x, z, s2, '#a9c3cc'));
-    add(telegraphLine([[X - 18, -8], [X - 6, -8.5], [X + 6, -8], [X + 18, -8.5]], 8.5), [0, 0, 0]);
-    for (let i = 0; i < 3; i++) add(sack(80 + i), [X + 2.0 + i * 0.45, 0.22, 0.15 + (i % 2) * 0.2]);
-    add(bucket(1), [X - 1.7, 0.22, 1.0]);
-    root.add(grass(91, X - 3, 1.6, 6, 1.6)); root.add(grass(92, X + 4.5, 1.7, 6, 1.6));
-    add(stones(93, X, 3.2, 14, 5), [0, 0, 0]);
   }
   { // L2 jacked street
     const X = LOC[2];
@@ -435,24 +517,36 @@ const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new T
 export function shotPlan(A) {
   const T = SHOT_T, D = 0, D0 = ZOOM.D0;
   const M = ZOOM.MOVE;
-  // h = hold at the key; a key's hold ends exactly when the next move/dive (M seconds) has to start
+  // keys built from (arrival, departure): the camera arrives, breathes in a hold, departs M s (or a given time) later
+  const K = (t, dep, p, l, r = 0) => ({t, h: Math.max(0, dep - t), p, l, r});
   const shots = [
     {loc: 0, outA: A.sign0, keys: [
-      {t: T[0], h: 1.0, ...at(A.crate, 1.25, 0.15)},
-      {t: 1.0 + M, h: T[1] - M - (1.0 + M), p: [-0.2, 3.1, 6.8], l: [0.8, 0.8, -1.4], r: 0.03},
+      K(T[0], 1.3, at(A.crate, 1.25, 0.15).p, at(A.crate, 1.25, 0.15).l),
+      K(1.3 + M, S[1].start - 0.25, [-0.2, 3.1, 6.8], [0.8, 0.8, -1.4], 0.03),                          // the flattened town
+      K(S[1].start - 0.25 + M, T[1] - M, [-3.0, 1.15, 3.6], [-4.4, 1.1, -5.5], -0.02),                 // "lebih dari enam ribu": wrecked homes in the water
       {t: T[1], ...at(A.sign0, D0)}]},
-    {loc: 2, inA: A.banner, outA: A.screw2, keys: [
+    {loc: 2, inA: A.banner, outA: A.screw2b, keys: [
       {t: T[1], ...at(A.banner, D0)},
-      {t: T[1] + M, h: 8.0 - (T[1] + M), p: [75.4, 2.4, 8.4], l: [75.6, 1.8, 1.0]},     // trio + banner: "menolak pergi"
-      {t: 8.0 + M, h: T[2] - M - (8.0 + M), p: [79.6, 1.7, 8.0], l: [80.4, 0.9, 0.5]},  // same street (no zoom): houses on jacks, "2.156"
-      {t: T[2], ...at(A.screw2, D0)}]},
-    {loc: 3, inA: A.screw3, outA: A.sack, keys: [
+      K(T[1] + M, S[2].end + 0.5, [75.4, 2.4, 8.4], [75.6, 1.8, 1.0]),                                // trio + banner
+      K(S[2].end + 0.5 + M, S[4].start - 0.9, [79.6, 1.7, 8.0], [80.4, 0.9, 0.5]),                     // houses on jacks, "2.156"
+      K(S[4].start - 0.9 + M, T[2] - M, [82.3, 2.3, 6.4], [83.6, 2.1, -0.2]),                          // family on the rising porch
+      {t: T[2], ...at(A.screw2b, D0)}]},
+    {loc: 3, inA: A.screw3, outA: A.sack2, keys: [
       {t: T[2], ...at(A.screw3, D0)},
-      {t: T[2] + M, h: T[3] - M - (T[2] + M), p: [120.0, 1.7, 11.2], l: [120.0, 3.6, 0], r: 0.02},
-      {t: T[3], ...at(A.sack, D0)}]},
-    {loc: 4, inA: A.sand, keys: [
+      K(T[2] + M, S[6].start - 0.6, [120.0, 1.7, 11.2], [120.0, 3.6, 0], 0.02),                        // church rises, 3.000 TON
+      K(S[6].start - 0.6 + M, T[3] - M, [120.5, 2.3, 4.8], [120.0, 2.1, -1.6]),                        // Mass through the open door
+      {t: T[3], ...at(A.sack2, D0)}]},
+    {loc: 4, inA: A.sand, outA: A.mound, keys: [
       {t: T[3], ...at(A.sand, D0)},
-      {t: T[3] + M, h: 9, p: [160.5, 3.45, 10.4], l: [160.2, 2.4, 1.5]}]},
+      K(T[3] + M, S[8].start - 0.6, [165.5, 4.6, 11.0], [174.0, 2.4, 1.5]),                            // pipe on the trestle to the dredge in the bay
+      K(S[8].start - 0.6 + M, T[4] - M, [160.5, 3.45, 10.4], [160.2, 2.4, 1.5]),                       // town on the new sand
+      {t: T[4], ...at(A.mound, D0)}]},
+    {loc: 1, inA: A.beach, keys: [
+      {t: T[4], ...at(A.beach, D0)},
+      K(T[4] + M, S[10].start - 0.9, [44.0, 1.7, 12.5], [40.6, 3.0, 0.0]),                             // the 5 m seawall
+      K(S[10].start - 0.9 + M, S[11].start - 0.7, [50.0, 3.2, 15.0], [38.0, 2.8, 0.0], 0.02),          // the 1915 storm rolls in
+      K(S[11].start - 0.7 + M, S[12].start - 1.6, [45.0, 4.4, 9.5], [39.5, 4.6, 0.0], -0.02),          // "tembok itu bertahan": spray over the wall
+      K(S[12].start - 1.6 + 2.0, 99, [51.0, 12.5, 24.0], [38.5, 3.5, -6.0])]},                         // storm clears: wide over wall, sea and town
   ];
   return shots.map((s) => {
     const P = s.keys.map((k) => V(k.p)), n = P.length;

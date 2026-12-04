@@ -8,7 +8,7 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {buildWorld, shotPlan, shotAt, pathU, diveAt, LOOK, LOC, SHOT_T} from './world.js';
+import {buildWorld, shotPlan, shotAt, pathU, diveAt, LOOK, LOC, SHOT_T, STORM, stormK} from './world.js';
 import {lineMats, WORLD_INK} from './kit.js';
 import {FPS} from './timing.js';
 
@@ -154,8 +154,14 @@ function Scene({t}) {
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
     camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
-    const L = LOOK[s.loc];
-    W.scene.environment = post.envs[s.loc]; W.scene.environmentIntensity = 0.9;
+    let L = LOOK[s.loc]; let envI = 0.9;
+    if (s.loc === 1) { // blend toward the 1915 storm look
+      const k = stormK(t); const c = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+      L = {key: c(L.key, STORM.key), ki: L.ki + (STORM.ki - L.ki) * k, sky: c(L.sky, STORM.sky), skyBot: c(L.skyBot, STORM.skyBot), fog: c(L.fog, STORM.fog),
+        hemiS: c(L.hemiS, STORM.hemiS), hemiG: c(L.hemiG, STORM.hemiG), hi: L.hi + (STORM.hi - L.hi) * k, near: L.near + (STORM.near - L.near) * k, far: L.far + (STORM.far - L.far) * k};
+      envI = 0.9 - 0.5 * k;
+    }
+    W.scene.environment = post.envs[s.loc]; W.scene.environmentIntensity = envI;
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
     W.sky.material.uniforms.top.value.set(L.sky); W.sky.material.uniforms.bot.value.set(L.skyBot);
     W.sky.position.copy(camera.position);
