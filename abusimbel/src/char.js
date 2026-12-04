@@ -72,7 +72,8 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   hair = '#5a3424', skin = '#f4dcc4', tie = '#b5473a', seed = 1, facing = 0, scale = 1, armPose = 0, action = 'idle', prop = null, speed = 1} = {}) {
   const r = rng(seed);
   const root = new THREE.Group();
-  const body = new THREE.Group(); root.add(body);
+  const bb = new THREE.Group(); bb.rotation.order = 'YXZ'; root.add(bb); // billboard: always faces the camera (never seen edge-on)
+  const body = new THREE.Group(); bb.add(body);
   const flatG = new THREE.Group(); body.add(flatG);
   // shadow blob
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.5), new THREE.MeshBasicMaterial({map: shadowTex, transparent: true, depthWrite: false}));
@@ -162,7 +163,8 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   }
   root.scale.setScalar(scale);
   const ph = r() * 6;
-  const tmp = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tq = new THREE.Quaternion();
+  const ease3 = (x) => x * x * (3 - 2 * x);
   // hand-held props (flat-shaded like the character, so they read as part of the drawing)
   const hand = (i) => { const g = new THREE.Group(); g.position.set((i ? 1 : -1) * 0.075, -0.53, 0.01); arms[i].add(g); return g; };
   const addFlat = (g, pts, c, layer) => part(g, pts, c, layer, r, 0.012);
@@ -180,7 +182,13 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     addFlat(g, [[0, 1.0], [0.5, 1.0], [0.5, 0.88], [0, 0.88]], '#c8102e', 21); addFlat(g, [[0, 0.88], [0.5, 0.88], [0.5, 0.76], [0, 0.76]], '#f4f1ea', 21); addFlat(g, [[0, 0.76], [0.5, 0.76], [0.5, 0.64], [0, 0.64]], '#1b1b1b', 21);
     for (const fx of [0.17, 0.33]) addFlat(g, circle(fx, 0.82, 0.03), '#1f8a3b', 22); }
   if (prop === 'rope') { const g = hand(1); addFlat(g, limb(0, 0, 0.5, 1.6, 0.025, 0.02), '#b89a6a', 20); }
-  if (prop === 'chisel') { const g = hand(0); addFlat(g, limb(0, 0, 0.05, 0.28, 0.025, 0.02), '#8a8f96', 20); const h = hand(1); addFlat(h, limb(0, 0.05, 0, 0.32, 0.03, 0.03), '#a07850', 20); addFlat(h, [[-0.08, 0.3], [0.08, 0.3], [0.08, 0.4], [-0.08, 0.4]], '#55535a', 21); }
+  if (prop === 'chisel') { const g = hand(0); addFlat(g, limb(0, 0.02, 0, -0.3, 0.03, 0.018), '#8a8f96', 20); const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.34, 0.03, 0.03), '#a07850', 20); addFlat(h, [[-0.11, -0.3], [0.05, -0.3], [0.05, -0.42], [-0.11, -0.42]], '#55535a', 21); }
+  if (prop === 'mallet') { const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.5, 0.035, 0.035), '#a07850', 20); addFlat(h, [[-0.14, -0.46], [0.1, -0.46], [0.1, -0.64], [-0.14, -0.64]], '#55535a', 21); }
+  if (prop === 'bigsaw') { const g = hand(1); addFlat(g, [[-0.04, 0.03], [0.04, 0.03], [0.07, -1.25], [-0.09, -1.25]], '#a9afb6', 20); for (let k = 0; k < 9; k++) addFlat(g, [[-0.09, -0.15 - k * 0.12], [-0.13, -0.21 - k * 0.12], [-0.09, -0.27 - k * 0.12]], '#7c8288', 21); addFlat(g, [[-0.06, 0.12], [0.06, 0.12], [0.06, -0.05], [-0.06, -0.05]], '#a07850', 22); }
+  if (prop === 'brush') { const h = hand(1); addFlat(h, limb(0, 0.03, 0, -0.28, 0.025, 0.025), '#a07850', 20); addFlat(h, [[-0.04, -0.27], [0.04, -0.27], [0.05, -0.38], [-0.05, -0.38]], '#f4f0e6', 21);
+    const g = hand(0); addFlat(g, [[-0.08, -0.03], [0.08, -0.03], [0.07, -0.2], [-0.07, -0.2]], '#6b6a70', 20); addFlat(g, [[-0.075, -0.03], [0.075, -0.03], [0.075, -0.06], [-0.075, -0.06]], '#f4f0e6', 21); }
+  if (prop === 'basket') { addFlat(flatG, [[-0.24, 1.6], [0.24, 1.6], [0.2, 1.84], [-0.2, 1.84]], '#b08a52', 22); addFlat(flatG, [[-0.2, 1.84], [0.2, 1.84], [0.16, 1.9], [-0.16, 1.9]], '#c9a06a', 23); }
+  if (prop === 'jar') { addFlat(flatG, circle(0, 1.78, 0.15, 0.17), '#b8643e', 22); addFlat(flatG, [[-0.06, 1.93], [0.06, 1.93], [0.07, 2.0], [-0.07, 2.0]], '#9c5232', 23); }
   if (prop === 'oars') { for (const i of [0, 1]) { const g = hand(i); addFlat(g, limb(0, 0.1, (i ? 1 : -1) * 0.55, -0.55, 0.03, 0.03), '#a07850', 20); } }
   // layer 1 = character mask (depth of field and zoom blur never touch these pixels)
   flatG.traverse((o) => o.layers.enable(1));
@@ -212,24 +220,52 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     chisel: (t) => { const w = t * 5.5 + ph; return {aL: -1.3, aR: 1.0 + Math.pow(Math.abs(S(w)), 0.6) * 1.2, head: 0.1, lean: 0.05}; },
     cheer: (t) => { const w = t * 7 + ph; return {aL: -2.6 - S(w) * 0.25, aR: 2.6 + S(w + 1) * 0.25, bob: Math.abs(S(w)) * 0.06}; },
     clap: (t) => { const w = t * 9 + ph; return {aL: 0.4 + S(w) * 0.18, aR: -0.4 - S(w) * 0.18, bob: Math.abs(S(w)) * 0.015}; },
+    // ---- real work: the job is on the +x side (see state.target) ----
+    sawH: (t) => { const w = t * 3.4 + ph; return {aL: 1.35 + S(w) * 0.32, aR: 1.45 + S(w) * 0.38, lean: -0.14 - S(w) * 0.08, bob: Math.abs(S(w)) * 0.025, head: -0.12}; },
+    chip: (t) => { const f = ((t * 1.6 + ph) % 1 + 1) % 1, raise = f < 0.78 ? ease3(f / 0.78) : 1 - ease3((f - 0.78) / 0.22) * 1.0;
+      return {aL: 1.25, aR: 1.05 + raise * 1.6, lean: -0.08 - raise * 0.06, head: -0.14, bob: (1 - raise) * 0.012}; },
+    pound: (t) => { const f = ((t * 1.1 + ph) % 1 + 1) % 1, raise = f < 0.72 ? ease3(f / 0.72) : 1 - ease3((f - 0.72) / 0.28);
+      return {aL: 0.9 + raise * 1.6, aR: 0.9 + raise * 1.8, lean: -0.3 + raise * 0.36, head: -0.15 + raise * 0.2, bob: raise * 0.03}; },
+    scoop: (t) => { const f = ((t * 0.75 + ph) % 1 + 1) % 1; const dig = f < 0.45 ? Math.sin(f / 0.45 * Math.PI) : 0, thr = f >= 0.45 ? Math.sin((f - 0.45) / 0.55 * Math.PI) : 0;
+      return {aL: 0.35 + dig * 0.25 + thr * 1.4, aR: 0.2 + dig * 0.35 + thr * 1.8, lean: -0.32 * dig + 0.16 * thr, bob: -0.05 * dig, head: -0.2 * dig}; },
+    haul: (t) => { const w = t * 2.4 + ph, k = 0.5 + 0.5 * S(w); return {aL: 1.35 + k * 0.25, aR: 1.15 + (1 - k) * 0.35, lean: 0.24 + k * 0.08, bob: k * 0.02, head: 0.08}; },
+    push: (t) => { const w = t * 3 + ph; return {aL: 1.5 + S(w) * 0.04, aR: 1.45 + S(w + 1) * 0.04, lean: -0.3, head: 0.05}; },
+    guide: (t) => { const w = t * 1.4 + ph; return {aL: 2.2 + S(w) * 0.15, aR: 2.0 + S(w + 1.4) * 0.15, head: 0.3, lean: 0.04}; },
+    survey: (t) => ({aL: 1.2, aR: 1.0 + S(t * 0.6 + ph) * 0.05, lean: -0.22, head: -0.25}),
+    shoulder: (t) => ({aL: -0.15 + S(t * 6 * speed + ph) * 0.2, aR: 2.75, lean: -0.06}),
+    headLoad: (t) => ({aL: -2.75, aR: 2.75 + S(t * 5 + ph) * 0.04, head: 0}),
+    paint: (t) => { const w = t * 4.5 + ph; return {aL: 0.35, aR: 1.25 + S(w) * 0.28, lean: -0.1, head: -0.1 + S(w) * 0.03}; },
+    barrow: (t) => ({aL: 0.55, aR: 0.6, lean: -0.18}),
+    explain: (t) => { const w = t * 1.9 + ph; return {aL: 0.6, aR: 1.3 + S(w) * 0.35, head: S(w * 0.5) * 0.08}; },
     holdHat: (t) => ({aL: -0.1 + S(t * 3 + ph) * 0.1, aR: 2.9 + S(t * 7 + ph) * 0.05, lean: -0.12 + S(t * 4 + ph) * 0.04}),
   };
-  const state = {action, walking: 0}; // walking: 0..1, set by the world while it moves the character
+  const state = {action, walking: 0, target: null, flip: 1}; // walking: 0..1, set by the world while it moves the character
   const update = (t, cam) => {
     const P = (POSE[state.action] || POSE.idle)(t);
     const wk = state.walking, w = t * 6.5 * speed + ph;
     body.position.y = (P.bob ?? Math.abs(S(t * 2.2 + ph)) * 0.018) + wk * Math.abs(S(w)) * 0.05;
-    body.rotation.z = P.lean || 0;
+    body.rotation.z = (P.lean || 0) * state.flip;
     head.rotation.z = (P.head || 0) + S(t * 1.3 + ph) * 0.05;
     head.position.y = 1.3 + S(t * 2.6 + ph) * 0.006;
     arms[0].rotation.z = P.aL + wk * S(w) * 0.35 * (state.action === 'idle' ? 1 : 0);
     arms[1].rotation.z = P.aR - wk * S(w) * 0.35 * (state.action === 'idle' ? 1 : 0);
     legs[0].rotation.z = wk * S(w) * 0.45; legs[1].rotation.z = -wk * S(w) * 0.45;
-    // turn toward camera, clamped so we never see them edge-on
+    // always face the camera (a flat drawing seen from the side reads as a thin sliver); lean back a little toward a
+    // high camera so a top view does not squash the figure, the feet stay planted
     root.getWorldPosition(tmp);
-    const yaw = Math.atan2(cam.x - tmp.x, cam.z - tmp.z);
-    let d = yaw - facing; d = Math.atan2(Math.sin(d), Math.cos(d));
-    flatG.rotation.y = facing + Math.max(-0.7, Math.min(0.7, d));
+    const dx = cam.x - tmp.x, dz = cam.z - tmp.z, hd = Math.hypot(dx, dz) || 1e-3;
+    const pr = root.parent ? root.parent.getWorldQuaternion(tq) : tq.identity();
+    const pyaw = new THREE.Euler().setFromQuaternion(pr, 'YXZ').y;
+    const yaw = Math.atan2(dx, dz);
+    bb.rotation.y = yaw - pyaw - root.rotation.y;
+    const elev = Math.atan2(cam.y - tmp.y - 1.0 * scale, hd);
+    bb.rotation.x = -Math.max(0, Math.min(0.55, (elev - 0.12) * 0.75));
+    // face the job: mirror the drawing so the work target is on the drawing's +x side of the screen
+    if (state.target) { const rx = Math.cos(yaw), rz = -Math.sin(yaw); const s2 = (state.target.x - tmp.x) * rx + (state.target.z - tmp.z) * rz; if (Math.abs(s2) > 0.05) state.flip = s2 >= 0 ? 1 : -1; }
+    flatG.scale.x = state.flip;
   };
-  return {root, update, arms, legs, state};
+  // world position of a hand (0 left, 1 right) after update()
+  const hands = [hand(0), hand(1)];
+  const handPos = (i, out = new THREE.Vector3()) => { hands[i].updateWorldMatrix(true, false); return out.setFromMatrixPosition(hands[i].matrixWorld); };
+  return {root, update, arms, legs, state, handPos, ph, bb};
 }

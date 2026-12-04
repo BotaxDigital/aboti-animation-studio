@@ -6,6 +6,8 @@ import {
   ground, waterSurface, waveH, skyDome, cloud, textTex, rng, heightTex,
 } from './kit.js';
 import {makeCharacter} from './char.js';
+import {makeFX} from './work.js';
+import {wheelbarrow} from './props.js';
 import {CUTS, TOTAL, S, wordTime, ramp, ease} from './timing.js';
 
 // 3 shots: river (s0-2) | cutting + crane at the old temple (s3-7) | new site on the plateau (s8-12)
@@ -260,6 +262,17 @@ export function buildWorld() {
   Object.assign(key.shadow.camera, {left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 220});
   scene.add(key); scene.add(key.target);
   const anim = [], A = {}, chars = [];
+  const fx = makeFX(root); const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // walk a character back and forth between two points (pure function of t); faces the way it walks
+  const shuttle = (c, a, b, speed, off, {pause = 0.6, onArrive} = {}) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), leg = L / speed + pause, P = 2 * leg;
+    return (t) => { const u = (((t + off * P) % P) + P) % P, back = u >= leg, v = back ? u - leg : u, k = Math.min(1, v / (L / speed));
+      const f = back ? 1 - k : k, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+      c.root.position.x = x; c.root.position.z = z; c.state.walking = k < 1 ? 1 : 0;
+      const dir = back ? -1 : 1; c.state.target = V3(x + (b[0] - a[0]) * dir, c.root.position.y, z + (b[1] - a[1]) * dir);
+      if (onArrive) onArrive(back, k);
+      return {x, z, back, k}; };
+  };
   const T1 = SHOT_T[1], T2 = SHOT_T[2];
   const person = (o, p, parent = root) => { const c = makeCharacter(o); c.root.position.set(...p); parent.add(c.root); chars.push(c); return c; };
   const rc = rng(77);
@@ -309,25 +322,38 @@ export function buildWorld() {
     [8.6, 12.6, {hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 308, action: 'point'}],
     [-2.2, 12.4, {hat: 'turban', hatColor: '#e0d4bc', jacket: '#7a6a52', jacket2: '#5f523f', seed: 309, action: 'idle'}],
     [3.6, 14.6, {hat: 'none', jacket: '#d9a21a', jacket2: '#b5860f', seed: 310, scale: 0.6, action: 'waveBoth', hair: '#2a1a14'}]]) person(o, [x, 0, z], L0);
+  for (const [i, a, b, o] of [[0, [-6, 15.2], [11, 15.2], {hat: 'turban', hatColor: '#3a2c2e', jacket: '#2f5f8a', jacket2: '#244a6c', seed: 312, action: 'headLoad', prop: 'jar', hair: '#2a1a14'}],
+    [1, [12, 15.8], [-4, 15.8], {hat: 'turban', hatColor: '#8c2f2a', jacket: '#d9a21a', jacket2: '#b5860f', seed: 313, action: 'headLoad', prop: 'basket', hair: '#2a1a14'}]]) {
+    const c = person(o, [a[0], 0, a[1]], L0); const go = shuttle(c, a, b, 1.0, i * 0.37); anim.push((t) => go(t)); }
   anim.push((t) => { L0.visible = t < T1; });
 
   // ---------- shot 1 (1965-66): the cutting. Scaffolds, saw lines, banner, block yard, crane lifting the face ----------
   const L1 = new THREE.Group(); root.add(L1);
   for (const i of [2, 3]) { const s = scaffold(i); s.position.x = old.statues[i].group.position.x; L1.add(s); }
   // saw lines on statues 3 and 4 (thin dark cuts)
+  const cuts = [];
   for (const i of [2, 3]) { const x = old.statues[i].group.position.x;
-    for (const [w, h, p] of [[6.4, 0.06, [0, 16.55, 4.05]], [6.0, 0.06, [0, 12.6, 3.95]], [0.06, 6.4, [0, 12.9, 3.95]], [7.7, 0.06, [0, 7.52, 6.95]], [0.06, 7.5, [-1.9, 3.75, 6.95]], [0.06, 7.5, [1.9, 3.75, 6.95]]])
-      L1.add(M(B(w, h, 0.05), DARK, [x + p[0], p[1], p[2]], [0, 0, 0], false)); }
+    [[6.4, 0.07, [0, 16.55, 4.05]], [6.0, 0.07, [0, 12.6, 3.95]], [0.07, 6.4, [0, 12.9, 3.95]], [7.7, 0.07, [0, 7.52, 6.95]], [0.07, 7.5, [-1.9, 3.75, 6.95]], [0.07, 7.5, [1.9, 3.75, 6.95]]].forEach(([w, h, p], j) => {
+      const m = M(B(w, h, 0.05), DARK, [x + p[0], p[1], p[2]], [0, 0, 0], false); L1.add(m);
+      cuts.push({m, horiz: w > h, t0: T1 + 0.4 + j * 0.5 + (i - 2) * 0.3, t1: T1 + 0.4 + j * 0.5 + (i - 2) * 0.3 + (j === 0 ? 9.0 : 6.5)}); }); }
+  anim.push((t) => { for (const c of cuts) { const k = Math.max(0.02, Math.min(1, (t - c.t0) / (c.t1 - c.t0))); if (c.horiz) c.m.scale.x = k; else c.m.scale.y = k; } });
   const ban = banner(['SELAMATKAN ABU SIMBEL'], {w: 7.0, h: 1.6, pole: 0, bg: '#f4ecdc', fg: '#8c2f2a', size: 140, seed: 311});
   ban.group.children.slice(1).forEach((m) => { m.visible = false; }); ban.group.position.set(old.statues[2].group.position.x, 10.4 + 0.15, 9.0); L1.add(ban.group);
   anim.push((t) => ban.wave(t));
   const plat = (i) => old.statues[i].group.position.x;
-  // sawyers on the decks (face level and chest level)
-  person({hat: 'helmet', hatColor: '#e9e4d8', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 321, action: 'saw', prop: 'saw'}, [plat(2) - 1.6, 15.45, 5.0], L1);
-  person({hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 322, action: 'saw', prop: 'saw'}, [plat(2) + 1.4, 15.45, 5.2], L1);
-  person({hat: 'helmet', hatColor: '#e0a91f', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 323, action: 'chisel', prop: 'chisel'}, [plat(2) + 0.2, 10.45, 7.0], L1);
-  person({hat: 'turban', hatColor: '#e0d4bc', jacket: '#c96b3c', jacket2: '#a5552e', seed: 324, action: 'saw', prop: 'saw'}, [plat(3) - 1.0, 15.45, 5.0], L1);
-  person({hat: 'helmet', hatColor: '#f2f2ea', jacket: '#5d6b45', jacket2: '#47532f', seed: 325, action: 'saw', prop: 'saw'}, [plat(3) + 1.2, 10.45, 6.0], L1);
+  // sawyers on the decks, in pairs facing each other across the cut line; saw dust runs off the blade
+  const faceSawyers = [];
+  for (const [x, y, z, tx, ty, o, face] of [
+    [plat(2) - 1.7, 15.45, 5.0, plat(2) - 0.2, 16.55, {hat: 'helmet', hatColor: '#e9e4d8', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 321}, 1],
+    [plat(2) + 1.3, 15.45, 5.2, plat(2) - 0.2, 16.55, {hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 322}, 1],
+    [plat(3) - 1.4, 15.45, 5.0, plat(3) + 0.1, 16.55, {hat: 'turban', hatColor: '#e0d4bc', jacket: '#c96b3c', jacket2: '#a5552e', seed: 324}, 0],
+    [plat(3) + 1.6, 15.45, 5.2, plat(3) + 0.1, 16.55, {hat: 'helmet', hatColor: '#f2f2ea', jacket: '#5d6b45', jacket2: '#47532f', seed: 325}, 0]]) {
+    const c = person({...o, action: 'sawH', prop: 'bigsaw'}, [x, y, z], L1); c.state.target = V3(tx, ty, 4.1); fx.saw(c, {target: c.state.target, gy: y + 0.05, on: (t) => c.state.action === 'sawH'});
+    if (face) faceSawyers.push(c); }
+  // chisel men on the lower decks, cutting the vertical lines: stone chips fly on every blow
+  for (const [x, z, tx, o] of [[plat(3) + 1.5, 7.3, plat(3) + 0.3, {hat: 'helmet', hatColor: '#e0a91f', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 323}],
+    [plat(3) - 1.0, 7.0, plat(3) + 0.3, {hat: 'cap', hatColor: '#6a5440', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 326}]]) {
+    const c = person({...o, action: 'chip', prop: 'chisel'}, [x, 10.45, z], L1); c.state.target = V3(tx, 11.6, 4.1); fx.strike(c, {rate: 1.6, hand: 0, target: c.state.target, gy: 10.5, reach: 0.3}); }
   // the world says no: supporters with flags at the foot of the statues
   for (const [x, z, o] of [[1.2, 12.4, {hat: 'none', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 331, action: 'flag', prop: 'flag', hair: '#3a2a22'}],
     [3.4, 13.4, {hat: 'bowler', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 332, action: 'cheer'}],
@@ -336,20 +362,49 @@ export function buildWorld() {
     [10.6, 12.6, {hat: 'cap', hatColor: '#6a5440', jacket: '#2f8a8a', jacket2: '#246e6e', seed: 335, action: 'clap'}]]) person(o, [x, 0, z], L1);
   // block yard (right): numbered blocks, the 20-30 TON sign, chiselers, a painter, a measurer
   const labels = ['GA 17', 'GA 18', 'GA 31', 'GA 32', 'GB 04', 'GB 11', 'GC 08', 'GC 09', 'GD 21'];
+  const yard = [];
   { const r = rng(341); labels.forEach((lb, i) => { const b = block(lb, {seed: 340 + i, w: 2.4 + r() * 0.6, h: 1.5 + r() * 0.5, d: 1.7 + r() * 0.4});
-      b.position.set(20 + (i % 3) * 3.4 + r() * 0.4, 0, 4.5 + Math.floor(i / 3) * 3.0); b.position.y = b.geometry.parameters.height / 2; b.rotation.y = (r() - 0.5) * 0.15; L1.add(b); }); }
+      b.position.set(20 + (i % 3) * 3.4 + r() * 0.4, 0, 4.5 + Math.floor(i / 3) * 3.0); b.position.y = b.geometry.parameters.height / 2; b.rotation.y = (r() - 0.5) * 0.15; L1.add(b); yard.push(b); }); }
+  const nearBlock = (x, z) => { let best = null, bd = 1e9; for (const b of yard) { const d = Math.hypot(b.position.x - x, b.position.z - z); if (d < bd) { bd = d; best = b; } } return V3(best.position.x, 1.0, best.position.z); };
   const tonSign = signBoard(['20-30 TON'], {w: 2.6, h: 0.9, post: 1.0, size: 170, seed: 345}); tonSign.position.set(17.2, 0, 9.8); tonSign.rotation.y = 0.3; L1.add(tonSign);
   anim.push((t) => { const k = ease(ramp(t, wordTime(5, 'dua') - 0.3, wordTime(5, 'dua') + 0.3)); tonSign.scale.set(1, Math.max(0.01, k), 1); });
-  person({hat: 'turban', hatColor: '#f2ede2', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 351, action: 'chisel', prop: 'chisel'}, [21.8, 0, 6.3], L1);
-  person({hat: 'helmet', hatColor: '#e0a91f', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 352, action: 'read', prop: 'plan', glasses: true}, [26.4, 0, 10.6], L1);
-  person({hat: 'cap', hatColor: '#6a5440', jacket: '#c96b3c', jacket2: '#a5552e', seed: 353, action: 'hammer', prop: 'hammer'}, [24.6, 0, 13.0], L1);
-  person({hat: 'turban', hatColor: '#e0d4bc', jacket: '#5d6b45', jacket2: '#47532f', seed: 354, action: 'chisel', prop: 'chisel'}, [29.4, 0, 8.0], L1);
+  for (const [x, z, o, act, prop, rate] of [[21.9, 6.2, {hat: 'turban', hatColor: '#f2ede2', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 351}, 'chip', 'chisel', 1.6],
+    [27.4, 12.2, {hat: 'cap', hatColor: '#6a5440', jacket: '#c96b3c', jacket2: '#a5552e', seed: 353}, 'pound', 'mallet', 1.1],
+    [28.6, 8.1, {hat: 'turban', hatColor: '#e0d4bc', jacket: '#5d6b45', jacket2: '#47532f', seed: 354}, 'chip', 'chisel', 1.6]]) {
+    const c = person({...o, action: act, prop}, [x, 0, z], L1); c.state.target = nearBlock(x, z);
+    fx.strike(c, {rate, hand: act === 'chip' ? 0 : 1, target: c.state.target, gy: 0, reach: act === 'chip' ? 0.3 : 0.55, n: act === 'chip' ? 7 : 10}); }
+  // a team moves a cut block on log rollers: two push from behind, one hauls on a rope in front
+  { const g = new THREE.Group(); L1.add(g); const b = block('GC 12', {seed: 356, w: 2.4, h: 1.5, d: 1.7}); b.position.y += 0.36; g.add(b);
+    const rollers = [-0.85, 0, 0.85].map((x) => { const r = M(C(0.18, 0.18, 2.1, 12), MAT.woodDark, [x, 0.18, 0], [Math.PI / 2, 0, 0], {hull: 0.01, lw: 1.2}); g.add(r); return r; });
+    const p1 = person({hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 357, action: 'push'}, [0, 0, 0], L1);
+    const p2 = person({hat: 'helmet', hatColor: '#e9e4d8', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 358, action: 'push'}, [0, 0, 0], L1);
+    const p3 = person({hat: 'cap', hatColor: '#6a5440', jacket: '#d9a21a', jacket2: '#b5860f', seed: 359, action: 'haul'}, [0, 0, 0], L1);
+    const front = V3(0, 0.9, 0); fx.rope(p3, () => front, {hand: 1});
+    const t0 = S[5].start - 1.6, t1 = S[6].end;
+    anim.push((t) => { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))), x = 18.2 + u * 4.0, z = 12.45, mv = u > 0 && u < 1 ? 1 : 0;
+      g.position.set(x, 0, z); rollers.forEach((r) => { r.rotation.y = -(x - 18.2) / 0.18; });
+      p1.root.position.set(x - 1.75, 0, z - 0.45); p2.root.position.set(x - 1.95, 0, z + 0.55); p3.root.position.set(x + 3.4, 0, z + 0.15);
+      const bc = V3(x, 1.0, z); p1.state.target = bc; p2.state.target = bc; p3.state.target = bc; front.set(x + 1.2, 0.95, z);
+      for (const p of [p1, p2, p3]) p.state.walking = mv; }); }
+  // rubble carriers: baskets of cut stone from the scaffold to the spoil heap and back
+  { const heap = M(new THREE.ConeGeometry(2.0, 1.3, 16), MAT.sand, [15.6, 0.62, 9.6], [0, 0, 0], {hull: 0.01, edges: false}); L1.add(heap);
+    const rr = rng(360); for (let i = 0; i < 14; i++) L1.add(M(new THREE.DodecahedronGeometry(0.16 + rr() * 0.2, 0), SANDSEAM, [15.6 + (rr() - 0.5) * 3.4, 0.15, 9.6 + (rr() - 0.5) * 2.6], [rr() * 3, rr() * 3, 0], {hull: 0.01, lw: 1}));
+    [[8.6, 10.3, 0.0, '#e8e2d4', '#cfc6b4'], [8.9, 10.9, 0.34, '#2f8a8a', '#246e6e'], [8.4, 11.5, 0.68, '#c96b3c', '#a5552e']].forEach(([x, z, off, j1, j2], i) => {
+      const c = person({hat: i === 1 ? 'cap' : 'turban', hatColor: '#f2ede2', jacket: j1, jacket2: j2, seed: 364 + i, action: 'headLoad', prop: 'basket', hair: '#2a1a14'}, [x, 0, z], L1);
+      const go = shuttle(c, [x, z], [14.0, z], 1.15, off); anim.push((t) => go(t)); }); }
   // the crane that lifts Ramses' face, foreman, rope men
   const cr = crane(new THREE.Vector3(-8, 3.2, 12), new THREE.Vector3(4.55, 31, 2.6), 7); L1.add(cr.group);
   person({hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e9e4d8', jacket2: '#c9c2b2', seed: 361, action: 'signal'}, [-0.8, 0, 13.4], L1);
-  person({hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 362, action: 'pull', prop: 'rope'}, [3.0, 0, 14.6], L1);
-  person({hat: 'cap', hatColor: '#6a5440', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 363, action: 'pull', prop: 'rope'}, [6.6, 0, 14.9], L1);
   const head = st3.parts.head, h0 = head.position.clone(), tl0 = wordTime(6, 'diangkat') - 0.2, tl1 = S[6].end + 0.4;
+  // tag-line men steady the 20 t face with ropes tied to it, walking back as it swings out
+  const tag = [[2.2, 14.6, {hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 362}, -1.6], [7.2, 14.9, {hat: 'cap', hatColor: '#6a5440', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 363}, 1.6]].map(([x, z, o, lx]) => {
+    const c = person({...o, action: 'haul'}, [x, 0, z], L1); const end = new THREE.Vector3();
+    const tie = () => head.localToWorld(end.set(lx, -1.2, 1.4)); c.state.target = new THREE.Vector3(); fx.rope(c, () => tie(), {hand: 1, on: (t) => t > tl0 - 0.6});
+    return {c, x, z, tie}; });
+  anim.push((t) => { const k = ease(ramp(t, tl0, tl1)); const mv = t > tl0 && t < tl1 ? 1 : 0;
+    for (const g of tag) { g.c.root.position.set(g.x, 0, g.z + k * 2.2); g.c.state.walking = mv * 0.7; g.c.state.target.copy(g.tie()); g.c.state.action = t > tl0 - 0.6 ? 'haul' : 'idle'; }
+    // the face sawyers finish, then reach up to guide the face off its seat
+    for (const c of faceSawyers) { const lift = t > tl0 - 0.3; c.state.action = lift ? 'guide' : 'sawH'; if (lift) c.state.target = head.getWorldPosition(new THREE.Vector3()); } });
   anim.push((t) => {
     const k = ease(ramp(t, tl0, tl1)), up = Math.min(1, k * 1.6), out = Math.max(0, (k - 0.35) / 0.65);
     head.position.set(h0.x, h0.y + up * 4.0 + out * 0.6, h0.z + out * 3.0); head.rotation.z = Math.sin(t * 1.3) * 0.015 * k;
@@ -357,9 +412,11 @@ export function buildWorld() {
   });
   // truck: loaded with a numbered block, drives off toward the hill road
   const tk = truck(1); L1.add(tk); const tb = block('GA 17', {seed: 371, w: 2.4, h: 1.5, d: 1.8}); tb.position.set(0, 1.25 + 0.75, -0.9); tb.rotation.y = Math.PI / 2; tk.add(tb);
-  const painter = person({hat: 'none', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 372, action: 'chisel', prop: 'chisel', hair: '#2a1a14'}, [33.0, 0, 11.2], L1);
+  const painter = person({hat: 'none', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 372, action: 'paint', prop: 'brush', hair: '#2a1a14'}, [29.5, 0, 12.6], L1);
+  const ladderBox = M(B(0.9, 0.6, 0.9), MAT.woodDark, [29.5, 0.3, 12.6], [0, 0, 0], {hull: 0.02, lw: 1.2}); L1.add(ladderBox); painter.root.position.y = 0.6;
   const tGo = S[7].start + 1.4;
-  anim.push((t) => { const u = Math.max(0, t - tGo); tk.position.set(33 + u * u * 1.6, 0, 13.6); painter.state.action = t < tGo ? 'chisel' : 'waveBoth'; });
+  anim.push((t) => { const u = Math.max(0, t - tGo); tk.position.set(34.2 + u * u * 1.6, 0, 13.6); painter.state.action = t < tGo ? 'paint' : 'waveBoth';
+    painter.state.target = V3(tk.position.x - 0.9, 2.0, 13.6); });
   anim.push((t) => { L1.visible = t >= T1 && t < T2 + 2.2; });
   // the scaffold, saw lines and blocks must not show before the dive (they are inside L1)
 
@@ -390,17 +447,46 @@ export function buildWorld() {
   // workers at the new site: engineers with plans, signalling foreman, shovellers on the growing mountain
   const L2w = new THREE.Group(); L2.add(L2w);
   for (const [x, z, o] of [[-8.5, 13.5, {hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e9e4d8', jacket2: '#c9c2b2', seed: 401, action: 'read', prop: 'plan', glasses: true}],
-    [-6.2, 14.6, {hat: 'helmet', hatColor: '#e0a91f', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 402, action: 'point'}],
+    [-6.2, 14.6, {hat: 'helmet', hatColor: '#e0a91f', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 402, action: 'explain'}],
     [6.5, 13.2, {hat: 'helmet', hatColor: '#f2f2ea', jacket: '#c96b3c', jacket2: '#a5552e', seed: 403, action: 'signal'}],
-    [10.5, 15.0, {hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 404, action: 'pull', prop: 'rope'}],
-    [2.0, 16.2, {hat: 'cap', hatColor: '#6a5440', jacket: '#5d6b45', jacket2: '#47532f', seed: 405, action: 'hammer', prop: 'hammer'}]]) person(o, [x, 0, z], L2w);
+  ]) person(o, [x, 0, z], L2w);
+  const W2 = (x, y, z) => V3(NX + x, NY + 0.3 + y, NZ + z);
+  { // tag line on the head being set down by the crane
+    const c = person({hat: 'turban', hatColor: '#f2ede2', jacket: '#7a6a52', jacket2: '#5f523f', seed: 404, action: 'haul'}, [10.5, 0, 16.0], L2w); const end = new THREE.Vector3();
+    const tie = () => ntHead.localToWorld(end.set(1.6, -1.0, 1.4)); c.state.target = new THREE.Vector3(); fx.rope(c, () => tie(), {hand: 1, on: () => ntHead.visible});
+    anim.push(() => { c.state.target.copy(tie()); c.state.action = ntHead.visible ? 'haul' : 'idle'; });
+    // a mason with a mallet dresses a numbered block before it goes up
+    const b = block('GB 07', {seed: 406}); b.position.set(3.4, b.position.y, 16.0); L2w.add(b);
+    const m = person({hat: 'cap', hatColor: '#6a5440', jacket: '#5d6b45', jacket2: '#47532f', seed: 405, action: 'pound', prop: 'mallet'}, [1.3, 0, 16.4], L2w);
+    m.state.target = W2(3.4, 1.0, 16.0); fx.strike(m, {rate: 1.1, hand: 1, target: m.state.target, gy: NY + 0.3, reach: 0.55, n: 10});
+    // masons at the colossi's feet, chiselling the joints so the cuts disappear
+    for (const [sx, s, o] of [[-13.6, 1, {hat: 'turban', hatColor: '#e0d4bc', jacket: '#c96b3c', jacket2: '#a5552e', seed: 407}], [4.55, -1, {hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 408}],
+      [13.6, 1, {hat: 'turban', hatColor: '#f2ede2', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 409}]]) {
+      const c = person({...o, action: 'chip', prop: 'chisel'}, [sx + s * 2.4, 0, 10.6], L2w); c.state.target = W2(sx + s * 1.2, 0.7, 9.9);
+      fx.strike(c, {rate: 1.6, hand: 0, target: c.state.target, gy: NY + 0.3, reach: 0.3}); } }
   anim.push((t) => { L2w.visible = t < S[11].start - 0.6; });
-  const diggers = []; for (const [x, z] of [[24, -8], [27, -16], [-24, -10], [-27, -18]]) { const c = person({hat: 'turban', hatColor: '#f2ede2', jacket: '#e8e2d4', jacket2: '#cfc6b4', seed: 410 + diggers.length, action: 'shovel', prop: 'shovel'}, [x, 0, z], L2); diggers.push(c); }
+  const hillTop = (x, z) => { const r2 = (x / 46) ** 2 + ((z + 40) / 36) ** 2; return r2 < 1 ? Math.sqrt(1 - r2) * hill.scale.y : 0; };
+  const diggers = []; for (const [x, z] of [[24, -8], [27, -16], [-24, -10], [-27, -18], [19, -5], [31, -22]]) {
+    const c = person({hat: diggers.length % 3 === 1 ? 'cap' : 'turban', hatColor: '#f2ede2', jacket: ['#e8e2d4', '#7a6a52', '#4f6f8a'][diggers.length % 3], jacket2: ['#cfc6b4', '#5f523f', '#3b5569'][diggers.length % 3], seed: 410 + diggers.length, action: 'scoop', prop: 'shovel'}, [x, 0, z], L2); diggers.push(c);
+    const d = V3(-x, 0, -40 - z).normalize(), tg = W2(x + d.x * 2.2, 0, z + d.z * 2.2);
+    c.state.target = tg; anim.push(() => { tg.y = NY + 0.3 + Math.min(1.6, hillTop(x + d.x * 2.2, z + d.z * 2.2)) + 0.1; });
+    fx.toss(c, {rate: 0.75, at: 0.72, hand: 1, target: tg}); }
+  // wheelbarrows bring sand from the trucks to the foot of the growing mountain
+  for (const [i, a, b] of [[0, [42, -2], [29, -11]], [1, [44, -9], [33, -19]]]) {
+    const wb = wheelbarrow(470 + i); L2.add(wb);
+    const c = person({hat: 'turban', hatColor: '#f2ede2', jacket: i ? '#8c5a6a' : '#5d6b45', jacket2: i ? '#6e4252' : '#47532f', seed: 475 + i, action: 'barrow'}, [a[0], 0, a[1]], L2);
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), sp = 1.3, leg = L / sp + 0.8, P = 2 * leg;
+    anim.push((t) => { const u = (((t + i * 3.1) % P) + P) % P, back = u >= leg, v = back ? u - leg : u, k = Math.min(1, v / (L / sp)), f = back ? 1 - k : k;
+      const dx = (b[0] - a[0]) / L * (back ? -1 : 1), dz = (b[1] - a[1]) / L * (back ? -1 : 1);
+      const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
+      wb.position.set(x, 0, z); wb.rotation.y = Math.atan2(-dz, dx); wb.children[1] && (wb.children[1].visible = !back);
+      c.root.position.set(x - dx * 1.45, 0, z - dz * 1.45); c.state.walking = k < 1 ? 1 : 0; c.state.target = W2(x + dx, 0.6, z + dz);
+      wb.visible = c.root.visible = t < S[11].start; }); }
   // the 65 METER sign and a surveyor at the plateau edge, looking down at the river
   const s65 = signBoard(['65 METER'], {w: 3.0, h: 1.0, post: 1.2, size: 170, seed: 420}); s65.position.set(-20, 0, 52); s65.rotation.y = -0.45; L2.add(s65);
   const s200 = signBoard(['200 M KE SUNGAI'], {w: 3.6, h: 0.8, post: 0.6, size: 120, seed: 421}); s200.position.set(-14.5, 0, 53); s200.rotation.y = -0.45; L2.add(s200);
   person({hat: 'helmet', hatColor: '#e0a91f', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 422, action: 'pointDown'}, [-17.5, 0, 51.0], L2);
-  person({hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e9e4d8', jacket2: '#c9c2b2', seed: 423, action: 'read', prop: 'plan'}, [-23.2, 0, 50.4], L2);
+  { const c = person({hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e9e4d8', jacket2: '#c9c2b2', seed: 423, action: 'survey'}, [-22.5, 0, 50.7], L2); c.state.target = W2(-21.5, 1.5, 50.0); }
   { const tri = new THREE.Group(); tri.position.set(-21.5, 0, 50.0); L2.add(tri); // surveyor's theodolite
     for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28; tri.add(M(C(0.03, 0.03, 1.5, 6), MAT.wood, [Math.cos(a) * 0.3, 0.72, Math.sin(a) * 0.3], [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35], false)); }
     tri.add(M(B(0.25, 0.3, 0.45), YELLOW, [0, 1.6, 0], [0, 0, 0], {hull: 0.01, lw: 1})); }
@@ -432,7 +518,7 @@ export function buildWorld() {
   scatterGround(root, [NX - 60, NX + 60, NZ - 10, -6], {seed: 402, pebbles: 2600, rocks: 80, tufts: 30, palette: ['#b8895a', '#c99a68', '#9c7148', '#d9b083', '#8a6540'], grass: ['#8c8a4a', '#a39a58'], groundY: () => NY + 0.3, keep: (x, z) => Math.abs(x - NX) > 21 || z > NZ + 10});
   { const r = rng(490); for (let i = 0; i < 6; i++) { const b = block(['GA 31', 'GB 04', 'GC 08', 'GD 21', 'GA 18', 'GB 11'][i], {seed: 491 + i}); b.position.set(NX + 24 + (i % 3) * 3.2, NY + 0.3 + 0.85, NZ + 26 + Math.floor(i / 3) * 3); b.rotation.y = r() * 0.3; root.add(b); }
     const t2 = truck(2, '#7a5a3a'); t2.position.set(NX + 30, NY + 0.3, NZ + 33); t2.rotation.y = 0.4; root.add(t2); }
-  return {scene, root, sky, key, hemi, anim, chars, A};
+  return {scene, root, sky, key, hemi, anim, chars, A, post: [fx.update]};
 }
 
 // ---------- camera plan (see camera_plan.md) ----------
@@ -476,7 +562,7 @@ export function shotPlan(A) {
       {t: T[1], ...at(A.face, D0)},
       K(T[1] + M, S[4].start - 0.3, [9.5, 8.5, 34.0], [7.0, 10.5, 2.0]),                      // scaffolds, banner, supporters cheering
       K(S[4].start - 0.3 + M, S[5].start - 0.4, [9.0, 16.4, 13.5], [5.0, 16.4, 4.0], 0.02),   // sawyers at Ramses' face
-      K(S[5].start - 0.4 + M, S[6].start - 0.5, [24.5, 3.4, 24.5], [24.0, 1.6, 8.0]),         // numbered blocks, 20-30 TON
+      K(S[5].start - 0.4 + M, S[6].start - 0.5, [24.0, 9.0, 30.0], [24.0, 4.6, 10.6]),         // numbered blocks, 20-30 TON
       K(S[6].start - 0.5 + M, S[6].end - 0.2, [10.0, 11.0, 44.0], [2.5, 15.0, 4.0]),        // the crane lifts the face
       K(S[6].end - 0.2 + M, T[2] - FLY / 2, [27.5, 3.0, 25.0], [31.0, 2.0, 11.0], -0.02),   // painter numbers the block, truck leaves
       {t: T[2], p: [55, 60, 40], l: [80, 40, -40]}]},

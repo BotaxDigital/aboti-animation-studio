@@ -186,6 +186,7 @@ function Scene({t}) {
     W.key.target.updateMatrixWorld();
     for (const fn of W.anim) fn(t, camera.position);
     for (const c of W.chars) c.update(t, camera.position);
+    for (const fn of (W.post || [])) fn(t, camera.position);
     const k = size.height / 1920;
     for (const m of lineMats) { m.resolution.set(size.width, size.height); if (m._base === undefined) m._base = m.linewidth; m.linewidth = m._base * k * 1.15 * WORLD_INK; }
     const U = post.bokeh.uniforms;
