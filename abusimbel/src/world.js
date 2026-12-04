@@ -26,7 +26,7 @@ export const LOOK = [
 ];
 
 function anchor(obj, local, nLocal) {
-  obj.updateMatrixWorld(true);
+  obj.updateWorldMatrix(true, true);
   const pt = new THREE.Vector3(...local).applyMatrix4(obj.matrixWorld);
   const n = new THREE.Vector3(...nLocal).transformDirection(obj.matrixWorld);
   return {pt, n};
