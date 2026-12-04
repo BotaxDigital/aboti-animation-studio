@@ -498,6 +498,17 @@ export function plankWalk(len = 10, wd = 1.6) {
   return g;
 }
 
+// Small wooden rowboat (open hull from a lathe, cut in half lengthwise), seats and oars
+export function rowboat(seed = 1) {
+  const g = new THREE.Group();
+  const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new THREE.Vector2(Math.sin(u * Math.PI) * 0.62 + 0.02, (u - 0.5) * 3.2)); }
+  const hull = new THREE.LatheGeometry(pts, 20, 0, Math.PI); hull.rotateZ(Math.PI / 2); hull.rotateX(Math.PI); hull.scale(1, 0.75, 1);
+  const wood = painted('#6f5a48', 700 + seed, [3, 1], (gg, w, h) => { for (let y = 0; y < h; y += 42) { gg.fillStyle = 'rgba(30,20,15,0.35)'; gg.fillRect(0, y, w, 3); } }, 1.2);
+  g.add(M(hull, toon('#fff', {map: wood.map, bump: wood.map, bumpScale: 2, side: THREE.DoubleSide}), [0, 0.45, 0], [0, 0, 0], {hull: 0, lw: 1.6, thresh: 50}));
+  for (const x of [-0.6, 0.5]) g.add(M(B(0.25, 0.05, 1.0), MAT.wood, [x, 0.3, 0], [0, 0, 0], {hull: 0, lw: 1.2}));
+  return g;
+}
+
 // Cheap distant house for backgrounds
 export function farHouse(r, color) {
   const g = new THREE.Group();
@@ -527,21 +538,49 @@ export function waveH(x, z, t, amp = 1, swell = 0) {
   if (swell) { const k = 6.2832 / 9; const ph = -z * k - t * 1.4 + Math.sin(x * 0.15) * 0.6; h += swell * (Math.pow(0.5 + 0.5 * Math.sin(ph), 2.2) - 0.3); }
   return h;
 }
-export function waterSurface(w, d, {color = '#4e6559', seg = 160} = {}) {
+// opts.ground(x, z) -> height of the ground/beach under the water (for shallow-water foam), opts.wall: z of a wall toe
+export function waterSurface(w, d, {color = '#4e6559', seg = 160, ground = null} = {}) {
   const geo = new THREE.PlaneGeometry(w, d, seg, seg); geo.rotateX(-Math.PI / 2);
+  const foamA = new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count), 1); geo.setAttribute('foam', foamA);
   const tex = paintTex('#ffffff', {seed: 41, w: 512, h: 512, wear: 0, draw: (g, W, H, r) => {
     for (let i = 0; i < 50; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '150,120,80' : '70,95,85'},${0.15 + r() * 0.2})`; g.beginPath(); g.ellipse(r() * W, r() * H, 20 + r() * 90, 10 + r() * 40, r() * 3, 0, 7); g.fill(); } // silt
   }});
   tex.repeat.set(0.1, 0.1);
   const rip = heightTex((g, W, H, r) => { for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(0,0,0,${0.15 + r() * 0.25})`; g.lineWidth = 2 + r() * 3; const x = r() * W, y = r() * H, l = 10 + r() * 40; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l / 2, y - 5, x + l, y); g.stroke(); } }, {seed: 42, rep: [6, 6]});
-  const mat = new THREE.MeshPhysicalMaterial({color, map: tex, bumpMap: rip, bumpScale: 0.6, roughness: 0.12, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 1.2});
+  // foam pattern: lacy cells (breaks the foam up like real whitewater)
+  const foamTex = heightTex((g, W, H, r) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 900; i++) { const x = r() * W, y = r() * H, rr = 3 + r() * 16; const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 500; i++) { g.beginPath(); g.arc(r() * W, r() * H, 2 + r() * 9, 0, 7); g.fill(); } }, {seed: 43, rep: [1, 1]});
+  const mat = new THREE.MeshPhysicalMaterial({color, map: tex, bumpMap: rip, bumpScale: 0.6, roughness: 0.1, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.06, envMapIntensity: 1.25, sheen: 0.3, sheenColor: new THREE.Color('#8fb3aa')});
+  const uFoam = {value: foamTex}, uT = {value: 0};
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.tFoam = uFoam; sh.uniforms.uT = uT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float foam; varying float vFoam; varying vec3 vWp; varying float vH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFoam = foam; vH = position.y; vWp = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFoam; uniform float uT; varying float vFoam; varying vec3 vWp; varying float vH;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        // deeper/greener in troughs, lighter where the crest thins (light through the wave)
+        diffuseColor.rgb = mix(diffuseColor.rgb * 0.78, diffuseColor.rgb * 1.25 + vec3(0.02, 0.06, 0.04), smoothstep(-0.15, 0.35, vH));
+        float fp = texture2D(tFoam, vWp.xz * 0.11 + vec2(uT * 0.02, uT * 0.035)).r * 0.6 + texture2D(tFoam, vWp.xz * 0.27 - vec2(uT * 0.03, 0.0)).r * 0.6;
+        float fm = smoothstep(0.25, 0.9, vFoam * (0.55 + fp));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.94), fm);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, fm);');
+  };
+  mat.customProgramCacheKey = () => 'water-foam';
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
   const base = geo.attributes.position.array.slice();
-  m.userData.update = (t, amp = 1, swell = 0) => {
-    const a = geo.attributes.position.array, ox = m.position.x, oz = m.position.z;
-    for (let i = 0; i < a.length; i += 3) a[i + 1] = waveH(base[i] + ox, base[i + 2] + oz, t, amp, swell);
-    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
-    tex.offset.set(t * 0.006, t * 0.011); rip.offset.set(t * 0.05, t * 0.03);
+  m.userData.update = (t, amp = 1, swell = 0, level = 0) => {
+    const a = geo.attributes.position.array, f = foamA.array, ox = m.position.x, oz = m.position.z, oy = m.position.y;
+    const crest = 0.06 * amp + 0.55 * swell, rough = Math.min(1, Math.max(0, (amp - 1.3) / 1.5) + swell * 1.5);
+    for (let i = 0, j = 0; i < a.length; i += 3, j++) {
+      const x = base[i] + ox, z = base[i + 2] + oz;
+      const h = waveH(x, z, t, amp, swell) + level; a[i + 1] = h;
+      let fo = Math.max(0, (h - level) / crest - 0.55) * 1.8 * rough;                                     // whitecaps on crests (rough sea only)
+      if (ground) { const dep = oy + h - ground(x, z); fo = Math.max(fo, 1.2 - dep / 0.35); }               // surf in the shallows
+      f[j] = Math.min(1.4, fo);
+    }
+    geo.attributes.position.needsUpdate = true; foamA.needsUpdate = true; geo.computeVertexNormals();
+    tex.offset.set(t * 0.006, t * 0.011); rip.offset.set(t * 0.05, t * 0.03); uT.value = t;
   };
   return m;
 }

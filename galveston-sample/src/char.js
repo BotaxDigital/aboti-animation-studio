@@ -69,7 +69,7 @@ const shadowTex = (() => {
  * Returns {root, update(t, camPos)}
  */
 export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers = '#4a3b3a', hat = 'none', hatColor = '#3a2c2e', glasses = false,
-  hair = '#5a3424', skin = '#f4dcc4', tie = '#b5473a', seed = 1, facing = 0, scale = 1, armPose = 0} = {}) {
+  hair = '#5a3424', skin = '#f4dcc4', tie = '#b5473a', seed = 1, facing = 0, scale = 1, armPose = 0, action = 'idle', prop = null, speed = 1} = {}) {
   const r = rng(seed);
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
@@ -78,11 +78,14 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.5), new THREE.MeshBasicMaterial({map: shadowTex, transparent: true, depthWrite: false}));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; root.add(sh);
 
-  // legs + shoes
-  part(flatG, limb(-0.075, 0.82, -0.09, 0.08, 0.075, 0.05), trousers, 1, r);
-  part(flatG, limb(0.075, 0.82, 0.09, 0.08, 0.075, 0.05), trousers, 1, r);
-  part(flatG, circle(-0.115, 0.055, 0.085, 0.045), INK, 2, r, 0.008);
-  part(flatG, circle(0.115, 0.055, 0.085, 0.045), INK, 2, r, 0.008);
+  // legs + shoes on hip pivots (they can walk)
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group(); hip.position.set(s * 0.075, 0.82, 0); flatG.add(hip);
+    part(hip, limb(0, 0, s * 0.015, -0.74, 0.075, 0.05), trousers, 1, r);
+    part(hip, circle(s * 0.04, -0.765, 0.085, 0.045), INK, 2, r, 0.008);
+    legs.push(hip);
+  }
 
   // arms (pivot groups at shoulders)
   const arms = [];
@@ -150,22 +153,59 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     part(head, circle(0, top - 0.04, 0.26, 0.15, 18, 0, Math.PI), hatColor, 14, r);
     part(head, [[0.0, top - 0.06], [0.36, top - 0.08], [0.36, top - 0.03], [0.0, top - 0.0]], hatColor, 15, r);
   }
-  // layer 1 = character mask (depth of field and zoom blur never touch these pixels)
-  flatG.traverse((o) => o.layers.enable(1));
   root.scale.setScalar(scale);
   const ph = r() * 6;
   const tmp = new THREE.Vector3();
+  // hand-held props (flat-shaded like the character, so they read as part of the drawing)
+  const hand = (i) => { const g = new THREE.Group(); g.position.set((i ? 1 : -1) * 0.075, -0.53, 0.01); arms[i].add(g); return g; };
+  const addFlat = (g, pts, c, layer) => part(g, pts, c, layer, r, 0.012);
+  if (prop === 'shovel') { const g = hand(1); addFlat(g, limb(0, 0.25, 0, -0.75, 0.035, 0.035), '#a07850', 20); addFlat(g, [[-0.09, -0.72], [0.09, -0.72], [0.07, -0.95], [0, -1.0], [-0.07, -0.95]], '#6b6a70', 21); }
+  if (prop === 'spade') { const g = hand(1); addFlat(g, limb(0, 0.05, 0, -0.3, 0.025, 0.025), '#a07850', 20); addFlat(g, [[-0.05, -0.3], [0.05, -0.3], [0.04, -0.42], [-0.04, -0.42]], '#b23a2e', 21); }
+  if (prop === 'hammer') { const g = hand(1); addFlat(g, limb(0, 0.05, 0, 0.42, 0.03, 0.03), '#a07850', 20); addFlat(g, [[-0.1, 0.4], [0.1, 0.4], [0.1, 0.5], [-0.1, 0.5]], '#55535a', 21); }
+  if (prop === 'sack') { addFlat(flatG, circle(0.2, 1.42, 0.22, 0.14), '#c4a97c', 22); }
+  if (prop === 'bucket') { const g = hand(0); addFlat(g, [[-0.08, -0.05], [0.08, -0.05], [0.06, -0.2], [-0.06, -0.2]], '#b23a2e', 20); }
+  if (prop === 'rod') { const g = hand(1); addFlat(g, limb(0, 0, 0.9, 1.0, 0.025, 0.012), '#7a5a3a', 20); }
+  if (prop === 'parasol') { const g = hand(1); addFlat(g, limb(0, 0, 0, 0.75, 0.02, 0.02), '#4a3b3a', 20); addFlat(g, circle(0, 0.72, 0.42, 0.2, 20, 0, Math.PI).concat([[-0.42, 0.72]]), '#e9c9c0', 21); }
+  if (prop === 'oars') { for (const i of [0, 1]) { const g = hand(i); addFlat(g, limb(0, 0.1, (i ? 1 : -1) * 0.55, -0.55, 0.03, 0.03), '#a07850', 20); } }
+  // layer 1 = character mask (depth of field and zoom blur never touch these pixels)
+  flatG.traverse((o) => o.layers.enable(1));
+  // poses: arm angles (left arm: negative = outward/up; right arm: positive = outward/up), legs, body lean, head tilt
+  const S = Math.sin;
+  const POSE = {
+    idle: (t) => ({aL: -0.08 + S(t * 1.7 + ph) * 0.07 - armPose, aR: 0.08 + S(t * 1.7 + ph + 1) * 0.07 + armPose}),
+    wave: (t) => ({aL: -0.1, aR: 2.5 + S(t * 9 + ph) * 0.35, head: S(t * 2 + ph) * 0.08}),
+    waveBoth: (t) => ({aL: -2.5 - S(t * 8 + ph) * 0.3, aR: 2.5 + S(t * 8 + ph) * 0.3, bob: Math.abs(S(t * 8 + ph)) * 0.05}),
+    fist: (t) => ({aL: -0.1, aR: 2.75 + S(t * 6 + ph) * 0.12, head: 0.06}),
+    point: (t) => ({aL: -0.1, aR: 1.45 + S(t * 1.3 + ph) * 0.05, head: -0.06}),
+    pointDown: (t) => ({aL: -0.1, aR: 0.75 + S(t * 3 + ph) * 0.12}),
+    crank: (t) => { const w = t * 3.2 + ph; return {aL: -1.25 + S(w) * 0.45, aR: 1.25 + S(w + Math.PI) * 0.45, lean: S(w) * 0.07, bob: Math.abs(S(w)) * 0.04}; },
+    shovel: (t) => { const w = t * 2.4 + ph, k = 0.5 + 0.5 * S(w); return {aL: 0.35 + k * 0.6, aR: 0.15 + k * 1.1, lean: -0.1 + k * 0.22, bob: k * 0.03}; },
+    dig: (t) => { const w = t * 4 + ph; return {aL: 0.4, aR: 0.4 + Math.abs(S(w)) * 0.8, lean: 0.25, head: 0.15}; },
+    hammer: (t) => { const w = t * 5 + ph; return {aL: -0.3, aR: 1.0 + Math.pow(Math.abs(S(w)), 0.6) * 1.6, head: 0.1}; },
+    carry: (t) => ({aL: -0.15 + S(t * 6 * speed + ph) * 0.25, aR: 2.75}),
+    pray: (t) => ({aL: 0.5, aR: -0.5, head: 0.12 + S(t * 0.8 + ph) * 0.03}),
+    bless: (t) => ({aL: -0.9 - S(t * 1.2 + ph) * 0.15, aR: 0.9 + S(t * 1.2 + ph) * 0.15}),
+    row: (t) => { const w = t * 2.6 + ph; return {aL: 0.2 + S(w) * 0.55, aR: -0.2 - S(w) * 0.55, lean: S(w) * 0.12}; },
+    fish: (t) => ({aL: 0.45, aR: 0.55 + S(t * 0.9 + ph) * 0.06}),
+    parasol: (t) => ({aL: -0.12 + S(t * 6 * speed + ph) * 0.2, aR: 0.55}),
+    holdHat: (t) => ({aL: -0.1 + S(t * 3 + ph) * 0.1, aR: 2.9 + S(t * 7 + ph) * 0.05, lean: -0.12 + S(t * 4 + ph) * 0.04}),
+  };
+  const state = {action, walking: 0}; // walking: 0..1, set by the world while it moves the character
   const update = (t, cam) => {
-    body.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * 0.018;
-    head.rotation.z = Math.sin(t * 1.3 + ph) * 0.05;
-    head.position.y = 1.3 + Math.sin(t * 2.6 + ph) * 0.006;
-    arms[0].rotation.z = -0.08 + Math.sin(t * 1.7 + ph) * 0.07 - armPose;
-    arms[1].rotation.z = 0.08 + Math.sin(t * 1.7 + ph + 1) * 0.07 + armPose;
+    const P = (POSE[state.action] || POSE.idle)(t);
+    const wk = state.walking, w = t * 6.5 * speed + ph;
+    body.position.y = (P.bob ?? Math.abs(S(t * 2.2 + ph)) * 0.018) + wk * Math.abs(S(w)) * 0.05;
+    body.rotation.z = P.lean || 0;
+    head.rotation.z = (P.head || 0) + S(t * 1.3 + ph) * 0.05;
+    head.position.y = 1.3 + S(t * 2.6 + ph) * 0.006;
+    arms[0].rotation.z = P.aL + wk * S(w) * 0.35 * (state.action === 'idle' ? 1 : 0);
+    arms[1].rotation.z = P.aR - wk * S(w) * 0.35 * (state.action === 'idle' ? 1 : 0);
+    legs[0].rotation.z = wk * S(w) * 0.45; legs[1].rotation.z = -wk * S(w) * 0.45;
     // turn toward camera, clamped so we never see them edge-on
     root.getWorldPosition(tmp);
     const yaw = Math.atan2(cam.x - tmp.x, cam.z - tmp.z);
     let d = yaw - facing; d = Math.atan2(Math.sin(d), Math.cos(d));
     flatG.rotation.y = facing + Math.max(-0.7, Math.min(0.7, d));
   };
-  return {root, update, arms};
+  return {root, update, arms, legs, state};
 }

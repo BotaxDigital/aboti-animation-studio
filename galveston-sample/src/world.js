@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   paintTex, MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
-  signBoard, banner, plankWalk, farHouse, ground, waterSurface, waveH, skyDome, cloud, textTex, rng, facade, drawBrick,
+  signBoard, banner, plankWalk, farHouse, rowboat, ground, waterSurface, waveH, skyDome, cloud, textTex, rng, facade, drawBrick,
 } from './kit.js';
 import {makeCharacter} from './char.js';
 import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
@@ -113,6 +113,10 @@ export function buildWorld() {
       const px = pl.position.x, pz = pl.position.z, ry = pl.rotation.y; // ride the waves
       anim.push((t) => { pl.position.y = 0.33 + waveH(px, pz, t); pl.rotation.set((waveH(px, pz + 0.3, t) - waveH(px, pz - 0.3, t)) * 1.2, ry, (waveH(px - 0.5, pz, t) - waveH(px + 0.5, pz, t)) * 0.8); });
     }
+    // a survivor rows across the flood
+    { const boat = rowboat(91); root.add(boat);
+      const rower = makeCharacter({hat: 'bowler', jacket: '#5e4a3a', jacket2: '#4a392c', seed: 92, action: 'row', prop: 'oars', scale: 0.9}); boat.add(rower.root); rower.root.position.set(0.2, -0.05, 0); chars.push(rower);
+      anim.push((t) => { const x = X - 5.5 + t * 0.42, z = -0.6; boat.position.set(x, 0.12 + waveH(x, z, t), z); boat.rotation.set((waveH(x, z + 0.6, t) - waveH(x, z - 0.6, t)) * 0.8, Math.PI / 2 + 0.15, (waveH(x - 1.2, z, t) - waveH(x + 1.2, z, t)) * 0.4); }); }
     // GALVESTON town sign, knocked over, half in water
     const sg = signBoard('GALVESTON', {w: 2.7, h: 0.8, post: 0.9, bg: '#efe1c0', size: 170, seed: 51});
     sg.position.set(X + 2.3, -0.25, 0.4); sg.rotation.set(-0.08, -0.25, -0.13); root.add(sg);
@@ -169,15 +173,107 @@ export function buildWorld() {
     // people on the wall walk
     for (const [x, o] of [[X - 3.2, {hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 51}], [X - 2.3, {hat: 'none', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 52, hair: '#3a2a22', tie: '#f1e6cf'}], [X + 4.8, {hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 53, hatColor: '#6a5440'}]]) {
       const c = makeCharacter(o); c.root.position.set(x, 5.2, -0.6); root.add(c.root); chars.push(c);
+      anim.push((t) => { const k = stormK(t); c.state.action = t > S[12].start - 0.5 ? 'waveBoth' : k > 0.3 ? 'holdHat' : 'idle';
+        const walk = t < S[10].start - 0.5; c.state.walking = walk ? 1 : 0; c.root.position.x = x + (walk ? Math.sin(t * 0.25 + x) * 1.2 : Math.sin((S[10].start - 0.5) * 0.25 + x) * 1.2); });
     }
     // the sea: calm, then the 1915 storm swell rolls in and bursts on the wall
-    const sea = waterSurface(38, 66, {color: '#6a8a88', seg: 150}); sea.position.set(X, 0.32, 43); root.add(sea);
-    const sprayN = 380, sprayPos = new Float32Array(sprayN * 3), sprayD = [];
-    { const r = rng(199); for (let i = 0; i < sprayN; i++) sprayD.push({x: X - 15 + r() * 30, ph: r(), h: 2.0 + r() * 4.5, dz: 0.2 + r() * 1.4, sx: (r() - 0.5) * 1.2}); }
-    const sprayGeo = new THREE.BufferGeometry(); sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
-    const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(240,245,245,0.5)'); gr.addColorStop(1, 'rgba(240,245,245,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-    const sprayMat = new THREE.PointsMaterial({map: puff, size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, color: '#eef3f3'});
-    const spray = new THREE.Points(sprayGeo, sprayMat); spray.frustumCulled = false; root.add(spray);
+    const beachH = (x, z) => (z < 2.45 ? 6 : z < 15.8 ? 0.55 - (z - 8.8) * 0.112 : -0.3);
+    const sea = waterSurface(38, 74, {color: '#5f817e', seg: 170, ground: beachH}); sea.position.set(X, 0.32, 39.2); root.add(sea);
+    // spray: physical bursts. Each wall segment is hit when the swell crest reaches it; water runs up the curved
+    // face, is thrown up and back out over the beach, then falls. Two layers: soft mist clouds + bright droplets.
+    const puff = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+    const sprayLayer = (n, seed, size, alpha) => {
+      const pos = new Float32Array(n * 3), al = new Float32Array(n), sz = new Float32Array(n), D = []; const r = rng(seed);
+      for (let i = 0; i < n; i++) D.push({x: X - 17 + r() * 34, ph: r() * 0.25, vy: 6 + r() * 7, vz: 0.6 + r() * 2.6, vx: (r() - 0.5) * 1.6, s: size * (0.5 + r()), life: 1.2 + r() * 0.9});
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aA', new THREE.BufferAttribute(al, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(sz, 1));
+      const mat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, uniforms: {tex: {value: puff}, uOp: {value: 0}, uCol: {value: new THREE.Color('#eef2f2')}, uScale: {value: 900}},
+        vertexShader: 'attribute float aA; attribute float aS; varying float vA; uniform float uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vA = aA * smoothstep(4.0, 10.0, -mv.z); gl_PointSize = aS * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }',
+        fragmentShader: 'uniform sampler2D tex; uniform float uOp; uniform vec3 uCol; varying float vA; void main(){ vec4 c = texture2D(tex, gl_PointCoord); gl_FragColor = vec4(uCol, c.a * vA * uOp); }'});
+      const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; root.add(pts);
+      return {pts, pos, al, sz, D, geo, mat, alpha};
+    };
+    const mist = sprayLayer(220, 199, 0.6, 0.2), drops = sprayLayer(900, 211, 0.1, 0.9);
+    const PER = 6.2832 / 1.4; // swell period at the wall
+    const sprayUpdate = (L, t, k, level) => {
+      L.mat.uniforms.uOp.value = L.alpha * k; L.pts.visible = k > 0.02;
+      for (let i = 0; i < L.D.length; i++) {
+        const d = L.D[i];
+        // time since this segment was last hit (the crest travels along the wall)
+        const hitPh = (t / PER - (Math.sin(d.x * 0.15) * 0.6) / 6.2832 + d.ph) % 1; const a = hitPh * PER;
+        if (a > d.life) { L.al[i] = 0; L.pos[i * 3 + 1] = -10; continue; }
+        const up = Math.min(a, 0.3), fly = Math.max(0, a - 0.3);
+        const y = 0.8 + level + d.vy * a * (0.75 + 0.5 * k) - 4.9 * a * a;
+        const z = 2.4 - 1.8 * (up / 0.3) * (y < 5 ? 1 : 0.8) + d.vz * fly;                       // up the concave face, then thrown out
+        L.pos[i * 3] = d.x + d.vx * a; L.pos[i * 3 + 1] = Math.max(-5, y); L.pos[i * 3 + 2] = z;
+        L.al[i] = (1 - a / d.life) * (y > level ? 1 : 0); L.sz[i] = d.s * (1 + a * 1.4);
+      }
+      L.geo.attributes.position.needsUpdate = true; L.geo.attributes.aA.needsUpdate = true; L.geo.attributes.aS.needsUpdate = true;
+    };
+    // ---- the beach before the storm: bathers' tents, parasols, deck chairs, a rowboat, a sandcastle, gulls, people
+    const bY = (z) => 0.55 - (z - 8.8) * 0.112;
+    const beachGrp = new THREE.Group(); root.add(beachGrp);
+    const stripe = (c1, c2, sd) => painted(c1, sd, [1, 1], (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = c2; g.fillRect(x, 0, 32, h); } }, 0.6, {bumpScale: 0.5});
+    for (const [x, z, c2, sd] of [[X - 6.5, 5.0, '#8c2f2a', 221], [X - 4.2, 4.6, '#3e5c7a', 222], [X + 7.5, 4.8, '#8c2f2a', 223]]) { // bathing tents
+      const tent = new THREE.Group(); tent.position.set(x, bY(z), z); beachGrp.add(tent);
+      const tm = stripe('#f1e6cf', c2, sd);
+      tent.add(M(new THREE.CylinderGeometry(0.75, 0.85, 1.6, 12, 1, true), toon('#fff', {map: tm.map, side: THREE.DoubleSide}), [0, 0.8, 0], [0, 0, 0], {hull: 0, lw: 1.4, thresh: 60}));
+      tent.add(M(new THREE.ConeGeometry(0.95, 0.8, 12), tm, [0, 2.0, 0], [0, 0, 0], {hull: 0.01, lw: 1.4, thresh: 60}));
+      tent.add(M(C(0.02, 0.02, 0.5, 6), MAT.woodDark, [0, 2.6, 0], [0, 0, 0], {hull: 0, edges: false}));
+    }
+    const parasols = [];
+    for (const [x, z, c2, sd] of [[X + 2.8, 7.4, '#3e5c7a', 224], [X - 1.4, 6.6, '#a3352c', 225]]) {
+      const pg = new THREE.Group(); pg.position.set(x, bY(z), z); beachGrp.add(pg); parasols.push(pg);
+      pg.add(M(C(0.025, 0.025, 2.1, 6), MAT.woodDark, [0, 1.05, 0], [0, 0, 0], {hull: 0.005, edges: false}));
+      pg.add(M(new THREE.ConeGeometry(1.1, 0.45, 16, 1, true), toon('#fff', {map: stripe('#f1e6cf', c2, sd).map, side: THREE.DoubleSide}), [0, 2.05, 0], [0, 0, 0], {hull: 0, lw: 1.4, thresh: 60}));
+    }
+    for (const [x, z, ry] of [[X + 2.2, 7.9, 0.3], [X + 3.4, 8.1, -0.2]]) { // wooden deck chairs
+      const ch = new THREE.Group(); ch.position.set(x, bY(z), z); ch.rotation.y = ry; beachGrp.add(ch);
+      ch.add(M(B(0.6, 0.05, 0.9), stripe('#e9dcc0', '#2f5a4a', 226), [0, 0.35, 0], [-0.35, 0, 0], {hull: 0, lw: 1.2}));
+      for (const sx of [-0.3, 0.3]) { ch.add(M(B(0.04, 0.05, 1.0), MAT.wood, [sx, 0.32, 0], [-0.35, 0, 0], {hull: 0, lw: 1.1})); ch.add(M(B(0.04, 0.55, 0.04), MAT.wood, [sx, 0.27, 0.25], [0.3, 0, 0], {hull: 0, lw: 1.1})); }
+    }
+    { // rowboat pulled up on the sand
+      const rb = rowboat(227); rb.position.set(X - 2.4, bY(9.4) + 0.05, 9.4); rb.rotation.set(0.05, 0.9, 0.08); beachGrp.add(rb); }
+    { // sandcastle with a little flag
+      const sc = new THREE.Group(); sc.position.set(X + 0.9, bY(6.2), 6.2); beachGrp.add(sc);
+      sc.add(M(C(0.3, 0.36, 0.25, 10), MAT.sand, [0, 0.12, 0], [0, 0, 0], {hull: 0.008, edges: false}));
+      for (const [dx, dz] of [[-0.25, 0], [0.25, 0], [0, -0.22]]) sc.add(M(C(0.09, 0.1, 0.3, 8), MAT.sand, [dx, 0.35, dz], [0, 0, 0], {hull: 0.006, edges: false}));
+      sc.add(M(C(0.006, 0.006, 0.3, 4), MAT.woodDark, [0.25, 0.6, 0], [0, 0, 0], false));
+      sc.add(M(B(0.12, 0.07, 0.005), toon('#a3352c'), [0.31, 0.72, 0], [0, 0, 0], false));
+      sc.add(M(new THREE.CylinderGeometry(0.1, 0.08, 0.15, 10), toon('#b23a2e'), [0.5, 0.08, 0.2], [0, 0, 0], {hull: 0.004, edges: false})); // bucket
+    }
+    { const r = rng(228); for (let i = 0; i < 7; i++) { const z = 3.4 + r() * 7; const dw = M(B(0.8 + r() * 1.2, 0.08, 0.12), MAT.woodDark, [X - 12 + r() * 24, bY(z) + 0.04, z], [0, r() * 3, 0], {hull: 0.006, lw: 1.2}); beachGrp.add(dw); } } // driftwood
+    // stairs from the beach up the wall
+    for (let i = 0; i < 16; i++) root.add(M(B(1.2, 0.33, 0.35), concrete, [X - 9.5, 0.6 + i * 0.3, 2.6 - i * 0.14], [0, 0, 0], {hull: 0, lw: 1.2}));
+    // gulls
+    const gulls = []; { const r = rng(229); for (let i = 0; i < 7; i++) { const gg = new THREE.Group(); const wm = new THREE.MeshBasicMaterial({color: '#f4f2ee', side: THREE.DoubleSide});
+      for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.1), wm); w.position.x = sd * 0.17; const piv = new THREE.Group(); piv.add(w); piv.userData.sd = sd; gg.add(piv); }
+      gg.userData = {cx: X - 4 + r() * 10, cz: 6 + r() * 8, rad: 2 + r() * 4, y: 5 + r() * 4, sp: 0.3 + r() * 0.3, ph: r() * 6}; root.add(gg); gulls.push(gg); } }
+    // beach people: they enjoy the calm day, then leave toward the stairs when the storm comes
+    const beachPeople = [
+      {o: {hat: 'none', jacket: '#e9c9c0', jacket2: '#c99a8f', seed: 231, hair: '#3a2a22', tie: '#f1e6cf', prop: 'parasol', action: 'parasol', speed: 0.8}, p: [X - 2.0, 6.6], walkTo: [X + 1.2, 6.2], leave: -0.6},
+      {o: {hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 232, speed: 0.8}, p: [X - 1.4, 6.8], walkTo: [X + 1.8, 6.4], leave: -0.5},
+      {o: {hat: 'none', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 233, scale: 0.62, prop: 'spade', action: 'dig'}, p: [X + 0.4, 5.6], leave: -1.5},
+      {o: {hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 234, hatColor: '#6a5440', prop: 'rod', action: 'fish'}, p: [X + 5.6, 10.6], leave: -3.0},
+      {o: {hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 235, action: 'wave'}, p: [X - 3.0, 7.6], leave: 0.2},
+    ].map((b) => { const c = makeCharacter(b.o); root.add(c.root); chars.push(c); return {...b, c}; });
+    const tCalm = S[9].start - 0.3, tLeave = S[10].start - 1.0;
+    anim.push((t, cam) => {
+      if (Math.abs(cam.x - X) > 30) return;
+      for (const b of beachPeople) {
+        let [x, z] = b.p; let walking = 0;
+        if (b.walkTo) { const u = Math.min(1, Math.max(0, (t - tCalm) / 4.5)); x += (b.walkTo[0] - x) * u; z += (b.walkTo[1] - z) * u; walking = u > 0 && u < 1 ? 1 : 0; } // strolling couple
+        const lu = Math.max(0, t - tLeave - b.leave);                                    // leave toward the stairs at -x
+        if (lu > 0) { x -= lu * 3.2; z -= Math.min(lu * 0.5, z - 3.2); walking = 1; b.c.state.action = b.o.prop === 'parasol' ? 'parasol' : 'holdHat'; }
+        b.c.state.walking = walking; b.c.root.visible = x > X - 9.6;
+        b.c.root.position.set(x, bY(z), z);
+      }
+      const k = stormK(t);
+      for (const pg of parasols) { // the wind tears the parasols away
+        const bl = Math.max(0, k - 0.35) * 2.5; pg.userData.p0 ||= pg.position.clone();
+        pg.position.set(pg.userData.p0.x - bl * 6, pg.userData.p0.y + bl * 2.5, pg.userData.p0.z - bl * 1.5); pg.rotation.set(bl * 2.2, 0, Math.sin(t * 7 + pg.userData.p0.x) * 0.25 * k + bl * 3); pg.visible = bl < 1.4; }
+      for (const g of gulls) { const u = g.userData; const a = t * u.sp + u.ph; g.position.set(u.cx + Math.cos(a) * u.rad, u.y + Math.sin(t * 0.8 + u.ph) * 0.3, u.cz + Math.sin(a) * u.rad); g.rotation.y = -a; g.visible = k < 0.4;
+        for (const piv of g.children) piv.rotation.z = piv.userData.sd * (0.3 + Math.sin(t * 9 + u.ph) * 0.5); }
+    });
     // rain streaks around the camera
     const rainN = 900, rainPos = new Float32Array(rainN * 6), rr = rng(200), rainSeed = [];
     for (let i = 0; i < rainN; i++) rainSeed.push([rr() * 16 - 8, rr() * 10, rr() * 16 - 8, rr()]);
@@ -187,14 +283,8 @@ export function buildWorld() {
     A.beach = {pt: new THREE.Vector3(X + 1, 0.9 - 1.3 * (2.6 / 11.6) + 0.02, 5.0), n: new THREE.Vector3(0, 0.6, 0.8)};
     anim.push((t, cam) => {
       const k = stormK(t), near = Math.abs(cam.x - X) < 30;
-      if (near) sea.userData.update(t, 1 + 2.5 * k, 0.6 * k);
-      sprayMat.opacity = 0.38 * k; spray.visible = k > 0.02 && near;
-      for (let i = 0; i < sprayN; i++) { // bursts up the curved face when the swell hits the wall, then falls back as mist
-        const d = sprayD[i]; const u = ((t * 1.4 / 6.2832) + d.ph * 0.5 + d.x * 0.024) % 1; const v = Math.min(1, u / 0.55);
-        const y = u < 0.55 ? 0.6 + Math.sin(v * Math.PI * 0.5) * d.h - Math.max(0, v - 0.6) * d.h * 0.8 : -5;
-        sprayPos[i * 3] = d.x + d.sx * v; sprayPos[i * 3 + 1] = y; sprayPos[i * 3 + 2] = 2.3 + v * d.dz;
-      }
-      sprayGeo.attributes.position.needsUpdate = true;
+      const level = 1.15 * k; // storm surge: the sea climbs the beach to the wall toe
+      if (near) { sea.userData.update(t, 1 + 2.5 * k, 0.6 * k, level); sprayUpdate(mist, t, k, level); sprayUpdate(drops, t, k, level); }
       rainMat.opacity = 0.45 * k; rain.visible = k > 0.02 && near;
       if (rain.visible) for (let i = 0; i < rainN; i++) {
         const [x, y, z, ph] = rainSeed[i]; const yy = ((y - t * 14 - ph * 10) % 10 + 10) % 10 - 4;
@@ -215,14 +305,17 @@ export function buildWorld() {
       const k = ramp(t, t0 + i * 0.35, CUTS[5] - 1.6 + i * 0.1);
       h.set(1.5 * k, k * 9);
     }));
-    const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
+    const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', action: 'crank'});
     worker.root.position.set(X - 2.2, 0, 1.5); root.add(worker.root); chars.push(worker);
-    const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
+    const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, action: 'hammer', prop: 'hammer'});
     worker2.root.position.set(X + 0.3, 0, 2.2); root.add(worker2.root); chars.push(worker2);
     // a family stays on the porch while their house goes up ("penghuninya masih di dalam")
-    for (const [px, pz, o] of [[0.45, 0.62, {hat: 'none', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 24, hair: '#3a2a22', tie: '#f1e6cf'}], [0.95, 0.75, {hat: 'none', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 25, scale: 0.66}], [1.35, 0.6, {hat: 'bowler', jacket: '#5e4a3a', jacket2: '#4a392c', seed: 26}]]) {
+    for (const [px, pz, o] of [[0.45, 0.62, {hat: 'none', jacket: '#8c5a6a', jacket2: '#6e4252', seed: 24, hair: '#3a2a22', tie: '#f1e6cf', action: 'wave'}], [0.95, 0.75, {hat: 'none', jacket: '#4f6f8a', jacket2: '#3b5569', seed: 25, scale: 0.66, action: 'waveBoth'}], [1.35, 0.6, {hat: 'bowler', jacket: '#5e4a3a', jacket2: '#4a392c', seed: 26, action: 'point'}]]) {
       const c = makeCharacter(o); c.root.position.set(px, 0.47, pz); hs[2].top.add(c.root); chars.push(c);
     }
+    const porter = makeCharacter({hat: 'cap', jacket: '#8a6a4a', jacket2: '#6e523a', seed: 27, hatColor: '#4a3c3a', action: 'carry', prop: 'sack'});
+    root.add(porter.root); chars.push(porter); porter.state.walking = 1;
+    anim.push((t) => { const u = ((t - 10) * 0.55) % 16; porter.root.position.set(X - 8 + u, 0, 4.3); });
     A.screw2b = {pt: new THREE.Vector3(X + 3.9 - 1.25, 0.9, -0.6 + 0.45 + 0.07), n: new THREE.Vector3(0, 0, 1)};
     // the number sign swings up on its number word
     const sg = signBoard(['2.156', 'BANGUNAN'], {w: 1.6, h: 0.95, post: 0.45, size: [190, 110], seed: 71});
@@ -232,9 +325,9 @@ export function buildWorld() {
     anim.push((t) => bn2.wave(t));
     A.banner = {pt: new THREE.Vector3(X - 5.2 - 0.9, 3.025 + 0.25, 2.4 + 0.02), n: new THREE.Vector3(0, 0, 1)};
     for (const p2 of [
-      {x: X - 6.1, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3},
-      {x: X - 5.2, hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', glasses: true, seed: 4, hair: '#3a2a22', tie: '#2f5a4a'},
-      {x: X - 4.3, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a'},
+      {x: X - 6.1, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3, action: 'fist'},
+      {x: X - 5.2, hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', glasses: true, seed: 4, hair: '#3a2a22', tie: '#2f5a4a', action: 'pointDown'},
+      {x: X - 4.3, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a', action: 'wave'},
     ]) { const c = makeCharacter(p2); c.root.position.set(p2.x, 0, 3.0); root.add(c.root); chars.push(c); }
     // middle house, left jackscrew: thread surface facing the street (house fully lifted at the hand-off)
     A.screw2 = {pt: new THREE.Vector3(X - 1.25, 0.9, -0.6 + 0.45 + 0.07), n: new THREE.Vector3(0, 0, 1)};
@@ -304,7 +397,7 @@ export function buildWorld() {
       const flame = new THREE.MeshBasicMaterial({color: '#ffd37a'});
       for (const cx of [-0.7, -0.35, 0.35, 0.7]) { church.add(M(C(0.035, 0.035, 0.35, 8), MAT.cream, [cx, 0.6 + 1.25, -2.2], [0, 0, 0], {hull: 0.004, edges: false})); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), flame); fl.position.set(cx, 0.6 + 1.46, -2.2); fl.scale.y = 1.8; church.add(fl); }
       church.add(M(B(1.6, 1.0, 0.5), MAT.cream, [0, 0.6 + 0.5, -2.35])); // altar
-      for (const [px, pz, o] of [[0.05, -1.45, {hat: 'none', jacket: '#1f1b1e', jacket2: '#151215', seed: 36, hair: '#6b6b6b', tie: '#f4f1ea'}], [-0.62, -0.95, {hat: 'none', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 37, hair: '#3a2a22', scale: 0.92}], [0.6, -1.0, {hat: 'none', jacket: '#5d6b45', jacket2: '#47532f', seed: 38, hair: '#5a3424', scale: 0.9}]]) {
+      for (const [px, pz, o] of [[0.05, -1.45, {hat: 'none', jacket: '#1f1b1e', jacket2: '#151215', seed: 36, hair: '#6b6b6b', tie: '#f4f1ea', action: 'bless'}], [-0.62, -0.95, {hat: 'none', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 37, hair: '#3a2a22', scale: 0.92, action: 'pray'}], [0.6, -1.0, {hat: 'none', jacket: '#5d6b45', jacket2: '#47532f', seed: 38, hair: '#5a3424', scale: 0.9, action: 'pray'}]]) {
         const c = makeCharacter(o); c.root.position.set(px, 0.6, pz); church.add(c.root); chars.push(c);
       }
     }
@@ -323,9 +416,9 @@ export function buildWorld() {
       const hit = rc.intersectObject(pile[2], false)[0];
       A.sack = {pt: hit ? hit.point.clone() : new THREE.Vector3(X - 1.2, 0.78, 9.2), n: new THREE.Vector3(0, 0, 1)}; }
     // workers at the screws
-    const w1 = makeCharacter({hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 31, armPose: 0.5, tie: '#2f5a4a'});
+    const w1 = makeCharacter({hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 31, tie: '#2f5a4a', action: 'crank'});
     w1.root.position.set(X - 2.5, 0, 1.25); root.add(w1.root); chars.push(w1);
-    const w2 = makeCharacter({hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 32, hatColor: '#6a5440', armPose: 0.6});
+    const w2 = makeCharacter({hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 32, hatColor: '#6a5440', action: 'crank'});
     w2.root.position.set(X + 2.45, 0, 1.3); root.add(w2.root); chars.push(w2);
     // 3.000 TON board swings up on "tiga ribu ton"
     const sg = signBoard(['3.000 TON'], {w: 1.9, h: 0.7, post: 0.7, size: 170, seed: 134});
@@ -378,7 +471,7 @@ export function buildWorld() {
     root.add(mound);
     const sign = signBoard(['PASIR DARI TELUK'], {w: 2.0, h: 0.52, post: 0.1, size: 120, seed: 152});
     sign.position.set(X + 1.15, 3.45, 3.78); root.add(sign);
-    const man = makeCharacter({hat: 'top', glasses: true, jacket: '#3e5c7a', jacket2: '#2f4760', seed: 41});
+    const man = makeCharacter({hat: 'top', glasses: true, jacket: '#3e5c7a', jacket2: '#2f4760', seed: 41, action: 'point'});
     man.root.position.set(X + 0.5, 1.85, 0.7); root.add(man.root); chars.push(man);
     A.sand = {pt: new THREE.Vector3(X - 0.3, 2.0, 3.2 + 0.27), n: new THREE.Vector3(0, 0, 1)}; // falling sand stream from the bay pipe
     A.door4 = {pt: new THREE.Vector3(X - 2.4 + 0.748, 1.8 + 1.03, -1.2 - 0.31), n: new THREE.Vector3(0, 0, 1)};
@@ -470,7 +563,7 @@ export function buildWorld() {
     add(telegraphLine([[X - 18, -9.5], [X - 6, -10], [X + 6, -9.5], [X + 18, -10]], 9), [0, 0, 0]);
     root.add(grass(161, X + 6, 5.6, 6, 1.6)); root.add(grass(162, X - 6, 6.2, 6, 1.6));
     add(stones(163, X, 6.4, 14, 5), [0, 0, 0]);
-    const wk = makeCharacter({hat: 'cap', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 42, hatColor: '#4a3c3a', armPose: 0.5});
+    const wk = makeCharacter({hat: 'cap', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 42, hatColor: '#4a3c3a', action: 'shovel', prop: 'shovel'});
     wk.root.position.set(X + 2.9, 1.85, 0.7); root.add(wk.root); chars.push(wk);
   }
 
@@ -544,8 +637,8 @@ export function shotPlan(A) {
     {loc: 1, inA: A.beach, keys: [
       {t: T[4], ...at(A.beach, D0)},
       K(T[4] + M, S[10].start - 0.9, [44.0, 1.7, 12.5], [40.6, 3.0, 0.0]),                             // the 5 m seawall
-      K(S[10].start - 0.9 + M, S[11].start - 0.7, [50.0, 3.2, 15.0], [38.0, 2.8, 0.0], 0.02),          // the 1915 storm rolls in
-      K(S[11].start - 0.7 + M, S[12].start - 1.6, [45.0, 4.4, 9.5], [39.5, 4.6, 0.0], -0.02),          // "tembok itu bertahan": spray over the wall
+      K(S[10].start - 0.9 + M, S[11].start - 0.7, [50.0, 6.2, 17.0], [38.5, 3.2, 0.0], 0.02),          // the 1915 storm rolls in
+      K(S[11].start - 0.7 + M, S[12].start - 1.6, [46.0, 6.6, 12.5], [39.5, 4.4, 0.0], -0.02),          // "tembok itu bertahan": spray over the wall
       K(S[12].start - 1.6 + 2.0, 99, [51.0, 12.5, 24.0], [38.5, 3.5, -6.0])]},                         // storm clears: wide over wall, sea and town
   ];
   return shots.map((s) => {
