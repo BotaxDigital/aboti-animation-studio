@@ -150,6 +150,8 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     part(head, circle(0, top - 0.04, 0.26, 0.15, 18, 0, Math.PI), hatColor, 14, r);
     part(head, [[0.0, top - 0.06], [0.36, top - 0.08], [0.36, top - 0.03], [0.0, top - 0.0]], hatColor, 15, r);
   }
+  // layer 1 = character mask (depth of field and zoom blur never touch these pixels)
+  flatG.traverse((o) => o.layers.enable(1));
   root.scale.setScalar(scale);
   const ph = r() * 6;
   const tmp = new THREE.Vector3();

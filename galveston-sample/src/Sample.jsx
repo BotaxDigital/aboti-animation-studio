@@ -10,7 +10,7 @@ import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {buildWorld, shotPlan, shotAt, LOOK, LOC} from './world.js';
 import {lineMats} from './kit.js';
-import {CUTS, FPS, warpU} from './timing.js';
+import {CUTS, FPS, warpV} from './timing.js';
 
 // Depth of field with a fully sharp zone around the subject (characters stay crisp),
 // blur grows only for things clearly in front of or behind it.
@@ -18,20 +18,21 @@ const DOF_FRAG = `
 #include <common>
 #include <packing>
 varying vec2 vUv;
-uniform sampler2D tColor; uniform sampler2D tDepth;
+uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tMask;
 uniform float maxblur; uniform float aperture; uniform float nearClip; uniform float farClip; uniform float focus; uniform float aspect;
 float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; return -perspectiveDepthToViewZ(d, nearClip, farClip); }
 float coc(float z){ float k = abs(z - focus) / max(z, 0.05); return clamp((k - 0.3) * aperture, 0.0, maxblur); }
 void main(){
-  float c0 = coc(viewZ(vUv));
   vec4 col = texture2D(tColor, vUv);
+  if (texture2D(tMask, vUv).r > 0.5) { gl_FragColor = col; return; } // character pixel: never blurred
+  float c0 = coc(viewZ(vUv));
   if (c0 < 0.0004) { gl_FragColor = col; return; }
   vec3 acc = col.rgb; float wsum = 1.0;
   for (int i = 1; i < 40; i++) {
     float fi = float(i); float r = sqrt(fi / 40.0); float a = fi * 2.39996;
     vec2 off = vec2(cos(a), sin(a) * aspect) * r * c0;
     vec2 uv = vUv + off;
-    float cs = coc(viewZ(uv));
+    float cs = texture2D(tMask, uv).r > 0.5 ? 0.0 : coc(viewZ(uv));
     float w = clamp(cs / max(c0 * r, 1e-4), 0.0, 1.0); // sharp pixels do not bleed into blurred background
     acc += texture2D(tColor, uv).rgb * w; wsum += w;
   }
@@ -40,13 +41,13 @@ void main(){
 
 // radial zoom blur for the zoom-in transition + vignette + light grade
 const Finish = {
-  uniforms: {tDiffuse: {value: null}, zoom: {value: 0}, amount: {value: 0.34}, aspect: {value: 9 / 16}},
+  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.34}, aspect: {value: 9 / 16}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float zoom; uniform float amount; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform float zoom; uniform float amount; varying vec2 vUv;
     void main(){
       vec2 c = vec2(0.5, 0.5); vec2 dir = vUv - c;
       vec4 col = vec4(0.0);
-      if (zoom > 0.001) { for (int i = 0; i < 24; i++) { float s = 1.0 - zoom * 0.22 * float(i) / 23.0; col += texture2D(tDiffuse, c + dir * s); } col /= 24.0; }
+      if (zoom > 0.001 && texture2D(tMask, vUv).r < 0.5) { for (int i = 0; i < 24; i++) { float s = 1.0 - zoom * 0.22 * float(i) / 23.0; col += texture2D(tDiffuse, c + dir * s); } col /= 24.0; }
       else col = texture2D(tDiffuse, vUv);
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
@@ -57,12 +58,12 @@ const Finish = {
       gl_FragColor = col; }`,
 };
 
-const TZ = 0.34; // zoom transition half-length (s)
+const TZ = 0.16; // radial zoom blur peaks right at the surface hand-off
 
 function Scene({t}) {
   const {gl, camera, size} = useThree();
   const W = useMemo(() => buildWorld(), []);
-  const plan = useMemo(() => shotPlan(), []);
+  const plan = useMemo(() => shotPlan(W.A), [W]);
   const tRef = useRef(t); tRef.current = t;
   const post = useMemo(() => {
     gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -82,9 +83,22 @@ function Scene({t}) {
     // fat ink lines (instanced) draw garbage quads under the depth override material: hide them for the depth pass
     const lines = []; W.scene.traverse((o) => { if (o.isLineSegments2) lines.push(o); });
     const bokehRender = bokeh.render.bind(bokeh);
-    bokeh.render = (...args) => { lines.forEach((o) => { o.visible = false; }); bokehRender(...args); lines.forEach((o) => { o.visible = true; }); };
+    // character mask: scene in black (for occlusion), then characters (layer 1) in white
+    const maskRT = new THREE.WebGLRenderTarget(size.width, size.height, {depthBuffer: true});
+    const black = new THREE.MeshBasicMaterial({color: 0x000000, side: THREE.DoubleSide, fog: false});
+    const white = new THREE.MeshBasicMaterial({color: 0xffffff, side: THREE.DoubleSide, fog: false, depthFunc: THREE.LessEqualDepth});
+    bokeh.uniforms.tMask = {value: maskRT.texture};
+    const renderMask = (renderer) => {
+      const bg = W.scene.background, ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      W.scene.background = null; renderer.setRenderTarget(maskRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+      W.scene.overrideMaterial = black; camera.layers.set(0); renderer.render(W.scene, camera);
+      renderer.autoClear = false; W.scene.overrideMaterial = white; camera.layers.set(1); renderer.render(W.scene, camera);
+      renderer.autoClear = ac; W.scene.overrideMaterial = null; camera.layers.set(0); W.scene.background = bg;
+      renderer.setClearColor(cc, ca);
+    };
+    bokeh.render = (renderer, ...rest) => { lines.forEach((o) => { o.visible = false; }); renderMask(renderer); bokehRender(renderer, ...rest); lines.forEach((o) => { o.visible = true; }); };
     composer.addPass(bokeh);
-    const fin = new ShaderPass(Finish); composer.addPass(fin);
+    const fin = new ShaderPass(Finish); fin.uniforms.tMask.value = maskRT.texture; composer.addPass(fin);
     composer.addPass(new OutputPass());
     composer.setPixelRatio(1);
     composer.setSize(size.width, size.height);
@@ -94,22 +108,15 @@ function Scene({t}) {
   useFrame(() => {
     const t = tRef.current;
     const si = shotAt(t); const s = plan[si];
-    const u = warpU(s.T, t);
+    const u = warpV(s.T, t, s.v0, s.v1);
     const p = s.pc.getPoint(u), l = s.lc.getPoint(u);
     const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
     const roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
-    // zoom-in transition around each cut: rush toward the subject, next shot starts zoomed and settles
-    let fov = 80, zoom = 0;
-    const cOut = CUTS[si + 1], cIn = CUTS[si];
-    if (si < CUTS.length - 2 && t > cOut - TZ) {
-      const x = (t - (cOut - TZ)) / TZ; const e = x * x * x;
-      p.lerp(l, e * 0.55); fov = 80 - 34 * x * x; zoom = x * x;
-    } else if (si > 0 && t < cIn + TZ) {
-      const y = 1 - (t - cIn) / TZ; const e = y * y * y;
-      p.lerp(l, e * 0.4); fov = 80 - 30 * y * y; zoom = y * y;
-    }
+    // no cuts: the camera flies into a surface and out of a matching one; radial zoom blur peaks at the hand-off
+    const fov = 80; let zoom = 0;
+    for (const c of CUTS.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 1 - d / TZ); }
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
-    camera.fov = fov; camera.near = 0.1; camera.far = 600; camera.updateProjectionMatrix();
+    camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
     const L = LOOK[si];
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;

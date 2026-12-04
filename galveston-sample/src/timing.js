@@ -28,3 +28,16 @@ export function warpU(T, t) {
 
 export const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 export const ramp = (t, a, b) => ease((t - a) / (b - a));
+
+// Like warpU, but with chosen speeds at the ends (v0/v1 = multiples of the first/last segment speed).
+// v=0 means ease to rest; v>0 keeps the camera moving through a seamless zoom transition.
+export function warpV(T, t, v0 = 0, v1 = 0) {
+  const n = T.length; if (t <= T[0]) return 0; if (t >= T[n - 1]) return 1;
+  const sec = []; for (let i = 0; i < n - 1; i++) sec.push((1 / (n - 1)) / (T[i + 1] - T[i]));
+  const m = [Math.min(3, v0) * sec[0]];
+  for (let i = 1; i < n - 1; i++) m.push(2 * sec[i - 1] * sec[i] / (sec[i - 1] + sec[i]));
+  m.push(Math.min(3, v1) * sec[n - 2]);
+  let i = 0; while (t > T[i + 1]) i++;
+  const h = T[i + 1] - T[i], x = (t - T[i]) / h, x2 = x * x, x3 = x2 * x;
+  return (2 * x3 - 3 * x2 + 1) * (i / (n - 1)) + (x3 - 2 * x2 + x) * h * m[i] + (-2 * x3 + 3 * x2) * ((i + 1) / (n - 1)) + (x3 - x2) * h * m[i + 1];
+}

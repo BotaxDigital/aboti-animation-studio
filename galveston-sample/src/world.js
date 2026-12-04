@@ -6,7 +6,7 @@ import {
 } from './kit.js';
 import {makeCharacter} from './char.js';
 import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
-import {CUTS, wordTime, ramp, ease} from './timing.js';
+import {CUTS, TOTAL, wordTime, ramp, ease} from './timing.js';
 
 export const LOC = [0, 40, 80, 120, 160];
 
@@ -18,6 +18,14 @@ export const LOOK = [
   {key: '#ffd8a4', ki: 2.4, sky: '#8fb0c6', skyBot: '#f4dfba', fog: '#eadab9', hemiS: '#e2e6e2', hemiG: '#7d6049', hi: 1.15, near: 35, far: 120},
   {key: '#ffe0b0', ki: 2.4, sky: '#94b8cc', skyBot: '#f5e6c6', fog: '#ece0c2', hemiS: '#e4e9e6', hemiG: '#806450', hi: 1.15, near: 28, far: 100},
 ];
+
+// world point + normal of a surface on an object (object's current pose)
+function anchor(obj, local, nLocal) {
+  obj.updateMatrixWorld(true);
+  const pt = new THREE.Vector3(...local).applyMatrix4(obj.matrixWorld);
+  const n = new THREE.Vector3(...nLocal).transformDirection(obj.matrixWorld);
+  return {pt, n};
+}
 
 // liftable wooden house: house + needle beams + jackscrews + cribs + brick piers
 function liftableHouse(x, z, color, seed, root) {
@@ -76,6 +84,7 @@ export function buildWorld() {
   root.add(ground(500, 200, MAT.mud, 0));
 
   const anim = []; // per-frame callbacks (t, cam)
+  const A = {}; // transition anchors: {pt, n} surfaces the camera zooms into / out of
   const chars = [];
 
   // ===== L0: storm wreckage, flood water =====
@@ -98,14 +107,17 @@ export function buildWorld() {
     const sg = signBoard('GALVESTON', {w: 2.7, h: 0.8, post: 0.9, bg: '#efe1c0', size: 170, seed: 51});
     sg.position.set(X + 2.3, -0.25, 0.4); sg.rotation.set(-0.08, -0.25, -0.13); root.add(sg);
     // crate stencilled 1900, floating
-    const cr = crate('1900', {s: 0.85, seed: 52}); cr.position.set(X - 1.6, 0.0, 2.6); cr.rotation.set(0.05, 0.45, -0.06); root.add(cr);
-    anim.push((t) => { cr.position.y = 0.0 + Math.sin(t * 1.6) * 0.04; cr.rotation.z = -0.06 + Math.sin(t * 1.1) * 0.03; });
+    const cr = crate('1900', {s: 0.85, seed: 52}); cr.position.set(X - 1.6, 0.62, 2.6); cr.rotation.set(0.0, 0.45, -0.05); root.add(cr);
+    A.crate = anchor(cr, [0, 0, 0.43], [0, 0, 1]);
+    root.add(M(B(1.6, 0.25, 1.3), MAT.woodDark, [X - 1.7, 0.18, 2.5], [0.06, 0.4, 0.04])); // debris raft under the crate
+    A.sign0 = anchor(sg, [0, 1.57, 0.041], [0, 0, 1]);
+    
     const b0 = barrel(53); b0.position.set(X + 4.4, 0.05, 2.2); b0.rotation.set(1.4, 0.4, 0); root.add(b0);
     // leaning telegraph pole
     root.add(M(C(0.11, 0.14, 7, 8), MAT.woodDark, [X - 3.4, 3.0, -1.2], [0.1, 0, 0.28]));
     root.add(M(B(1.8, 0.12, 0.12), MAT.woodDark, [X - 4.3, 6.1, -0.9], [0.1, 0, 0.28]));
     // foreground broken piling near the lens (blurred)
-    root.add(M(C(0.16, 0.2, 2.6, 8), MAT.woodDark, [X - 0.15, 1.1, 5.8], [0.05, 0, 0.12]));
+    root.add(M(C(0.16, 0.2, 2.6, 8), MAT.woodDark, [X - 2.7, 1.1, 6.3], [0.05, 0, 0.12]));
     for (let i = 0; i < 7; i++) root.add(M(B(1.2 + r() * 1.4, 0.08, 0.22), MAT.woodDark, [X - 3 + r() * 8, 0.35, 3.5 + r() * 3.5], [0, r() * 3, 0], {hull: 0.015, lw: 2}));
     backdropRow(root, X, 201, -26, ['#a39a88', '#9aa39a', '#b09c8a']);
     const rc = rng(301);
@@ -121,6 +133,8 @@ export function buildWorld() {
     const hC = house({color: '#d0a98c', seed: 113, body: 4}); hC.position.set(X + 5.9, 0, -1.4); root.add(hC);
     const bn = banner('KAMI TETAP DI SINI', {w: 3.3, h: 0.75, pole: 3.55, seed: 61, size: 116});
     bn.group.position.set(X - 0.05, 0.2, -0.35); root.add(bn.group);
+    A.banner = {pt: new THREE.Vector3(X - 0.95, 0.2 + 3.025 + 0.25, -0.35), n: new THREE.Vector3(0, 0, 1)};
+    A.doorB = {pt: new THREE.Vector3(X + 1.9 + 0.748, 1.03, -1.4 - 0.31), n: new THREE.Vector3(0, 0, 1)};
     anim.push((t) => bn.wave(t));
     const people = [
       {x: X - 0.95, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3},
@@ -128,7 +142,7 @@ export function buildWorld() {
       {x: X + 0.85, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a'},
     ];
     for (const p of people) { const c = makeCharacter(p); c.root.position.set(p.x, 0.23, 0.55); root.add(c.root); chars.push(c); }
-    const lp = lampPost(); lp.position.set(X + 2.9, 0.2, 1.05); root.add(lp);
+    const lp = lampPost(); lp.position.set(X + 3.5, 0, 1.7); root.add(lp);
     const fb = barrel(62); fb.position.set(X - 2.55, 0, 2.65); root.add(fb);
     debrisHeap(root, X - 4.8, 1.0, 12, 12, 1.4);
     const cr = crate(null, {s: 0.7, seed: 63}); cr.position.set(X + 2.2, 0.2, 0.2); root.add(cr);
@@ -147,12 +161,14 @@ export function buildWorld() {
       h.set(1.5 * k, k * 9);
     }));
     const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
-    worker.root.position.set(X - 1.0, 0, 1.5); root.add(worker.root); chars.push(worker);
+    worker.root.position.set(X - 2.2, 0, 1.5); root.add(worker.root); chars.push(worker);
     const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
-    worker2.root.position.set(X + 0.45, 0, 2.1); root.add(worker2.root); chars.push(worker2);
+    worker2.root.position.set(X - 0.65, 0, 2.0); root.add(worker2.root); chars.push(worker2);
     // the number sign swings up on its number word
     const sg = signBoard(['2.156', 'BANGUNAN'], {w: 1.6, h: 0.95, post: 0.45, size: [190, 110], seed: 71});
     const hinge = new THREE.Group(); hinge.position.set(X + 1.95, 0, 2.9); hinge.add(sg); root.add(hinge);
+    A.door2 = {pt: new THREE.Vector3(X + 0.748 - 0.25, 0.35 + 1.62, -0.6 - 0.31), n: new THREE.Vector3(0, 0, 1)};
+    A.sign2 = {pt: new THREE.Vector3(X + 1.95 - 0.6, 0.925, 2.9 + 0.041), n: new THREE.Vector3(0, 0, 1)};
     const tn = wordTime(2, 'dua');
     anim.push((t) => { const k = ramp(t, tn - 0.15, tn + 0.45); hinge.rotation.x = -Math.PI / 2 * (1 - k) + Math.sin(Math.max(0, t - tn - 0.45) * 9) * 0.04 * Math.exp(-Math.max(0, t - tn - 0.45) * 3); hinge.visible = t > tn - 0.3; });
     // timber pile in the foreground (right)
@@ -188,6 +204,8 @@ export function buildWorld() {
     // St. Patrick name painted on a stone panel above the door
     const nm = M(B(3.6, 0.7, 0.12), [stoneTrim, stoneTrim, stoneTrim, stoneTrim, toon('#fff', {map: textTex('ST. PATRICK', {w: 1024, h: 200, bg: '#e2d6bc', size: 140, seed: 133})}), stoneTrim], [0, 4.85, 0.1]);
     church.add(nm);
+    A.panel = {pt: new THREE.Vector3(X + 0.9, 4.85 + 0.21, -1 + 0.161), n: new THREE.Vector3(0, 0, 1)};
+    A.churchDoor = {pt: new THREE.Vector3(X, 0.6 + 1.5 + 1.54, -1 - 0.51), n: new THREE.Vector3(0, 0, 1)};
     // tower with spire behind the gable
     const tw = new THREE.Group(); tw.position.set(0, 0, -2.6); church.add(tw);
     tw.add(M(B(3.2, 7.2, 3.2), brick, [0, 0.6 + H + 1.9, 0]));
@@ -259,7 +277,8 @@ export function buildWorld() {
     const sign = signBoard(['PASIR DARI TELUK'], {w: 2.0, h: 0.52, post: 0.1, size: 120, seed: 152});
     sign.position.set(X + 1.15, 3.45, 3.78); root.add(sign);
     const man = makeCharacter({hat: 'top', glasses: true, jacket: '#3e5c7a', jacket2: '#2f4760', seed: 41});
-    man.root.position.set(X - 1.6, 1.85, 0.7); root.add(man.root); chars.push(man);
+    man.root.position.set(X + 0.5, 1.85, 0.7); root.add(man.root); chars.push(man);
+    A.door4 = {pt: new THREE.Vector3(X - 2.4 + 0.748, 1.8 + 1.03, -1.2 - 0.31), n: new THREE.Vector3(0, 0, 1)};
     const tS = wordTime(4, 'kini'), tE = wordTime(4, 'teluk', 'end');
     anim.push((t) => {
       const k = ramp(t, tS - 0.6, tE + 0.2);
@@ -338,35 +357,43 @@ export function buildWorld() {
     wk.root.position.set(X + 2.9, 1.85, 0.7); root.add(wk.root); chars.push(wk);
   }
 
-  return {scene, root, sky, key, hemi, anim, chars};
+  return {scene, root, sky, key, hemi, anim, chars, A};
 }
 
 // ---------- camera plan (see camera_plan.md) ----------
 const V = (a) => new THREE.Vector3(...a);
-export function shotPlan() {
+// Continuous camera: every shot opens touching a surface and zooms OUT to reveal the scene,
+// and ends zooming IN until a matching surface fills the frame (sign->banner, door->door, board->panel, door->door).
+const NEAR = 0.09;
+const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
+export function shotPlan(A) {
   const c = CUTS;
-  // keys reach past the cuts so the camera is still moving into the zoom transition (r = roll in radians)
   return [
-    {loc: 0, keys: [
-      {t: c[0], p: [-9, 15, 21], l: [-0.5, 0.2, -3], r: 0.1},
-      {t: wordTime(0, 'badai'), p: [-3.6, 6.4, 12.5], l: [0.6, 0.9, -1.5], r: 0.05},
-      {t: wordTime(0, 'Galveston'), p: [0.9, 1.9, 6.6], l: [2.1, 1.0, 0.3], r: 0.0},
-      {t: c[1] + 0.6, p: [1.9, 1.45, 4.6], l: [2.3, 1.05, 0.4], r: -0.02}]},
-    {loc: 1, keys: [
-      {t: c[1] - 0.5, p: [37.3, 0.75, 3.9], l: [39.4, 1.85, 0.4], r: -0.05},
-      {t: c[2] + 0.6, p: [41.9, 0.85, 3.0], l: [40.1, 1.9, 0.4], r: 0.04}]},
-    {loc: 2, keys: [
-      {t: c[2] - 0.5, p: [76.2, 1.05, 4.9], l: [77.4, 0.95, 0.2], r: 0.03},
-      {t: wordTime(2, 'dua'), p: [79.6, 3.6, 11.2], l: [80.6, 2.4, 0], r: -0.03},
-      {t: c[3] + 0.6, p: [81.3, 1.65, 6.1], l: [81.6, 1.55, 2.0], r: 0.02}]},
-    {loc: 3, keys: [
-      {t: c[3] - 0.5, p: [116.6, 0.9, 4.4], l: [117.5, 0.9, 1.0], r: 0.03},
-      {t: wordTime(3, 'tiga'), p: [122.3, 1.45, 7.6], l: [123.7, 1.2, 3.0], r: 0.0},
-      {t: c[4] + 0.6, p: [120.7, 3.4, 18.8], l: [120.2, 8.6, -1], r: -0.03}]},
-    {loc: 4, keys: [
-      {t: c[4] - 0.5, p: [165.5, 7.6, 13.5], l: [160.2, 1.8, 1.5], r: 0.06},
-      {t: wordTime(4, 'pasir'), p: [161.0, 3.3, 10.2], l: [160.2, 2.4, 2.8], r: 0.0},
-      {t: c[5], p: [159.9, 2.6, 8.9], l: [160.1, 2.7, 2.8], r: 0.0}]},
+    {loc: 0, v0: 0, v1: 2.2, keys: [
+      {t: c[0], ...at(A.crate, 1.25, 0.15), r: 0},
+      {t: wordTime(0, 'badai'), p: [-6, 8.5, 15], l: [0, 0.6, -2], r: 0.07},
+      {t: wordTime(0, 'Galveston'), ...at(A.sign0, 2.3, 0.25), r: 0},
+      {t: c[1], ...at(A.sign0, NEAR), r: 0}]},
+    {loc: 1, v0: 2.2, v1: 2.2, keys: [
+      {t: c[1], ...at(A.banner, NEAR), r: 0},
+      {t: 5.9, p: [40.5, 1.15, 5.4], l: [40.0, 1.7, 0.3], r: -0.03},
+      {t: c[2], ...at(A.doorB, NEAR), r: 0}]},
+    {loc: 2, v0: 2.2, v1: 2.2, keys: [
+      {t: c[2], ...at(A.door2, NEAR), r: 0},
+      {t: 7.6, p: [80.4, 2.4, 4.5], l: [80.0, 2.2, -0.6], r: 0.02},
+      {t: wordTime(2, 'dua'), p: [79.6, 3.6, 11.2], l: [80.6, 2.2, 0], r: -0.02},
+      {t: 9.9, ...at(A.sign2, 2.6, 0.35), r: 0},
+      {t: c[3], ...at(A.sign2, NEAR), r: 0}]},
+    {loc: 3, v0: 2.2, v1: 2.2, keys: [
+      {t: c[3], ...at(A.panel, NEAR), r: 0},
+      {t: wordTime(3, 'tiga'), p: [121.5, 3.2, 12], l: [120.3, 3.5, -1], r: 0.03},
+      {t: wordTime(3, 'naik'), p: [120.4, 4.2, 17], l: [120.1, 5.6, -1], r: 0},
+      {t: c[4], ...at(A.churchDoor, NEAR), r: 0}]},
+    {loc: 4, v0: 2.2, v1: 0, keys: [
+      {t: c[4], ...at(A.door4, NEAR), r: 0},
+      {t: 16.4, p: [158.0, 2.7, 2.5], l: [158.4, 2.6, -1.2], r: 0.02},
+      {t: wordTime(4, 'pasir'), p: [160.4, 3.4, 9.5], l: [160.2, 2.4, 1.5], r: 0},
+      {t: TOTAL, p: [160.6, 3.5, 11.2], l: [160.2, 2.4, 1.6], r: 0}]},
   ].map((s) => ({...s,
     pc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.p)), false, 'centripetal'),
     lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
