@@ -1,0 +1,315 @@
+// All five locations in one scene at different x offsets, plus per-frame animation.
+import * as THREE from 'three';
+import {
+  MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
+  signBoard, banner, plankWalk, farHouse, ground, waterMat, skyDome, cloud, textTex, rng, facade, drawBrick,
+} from './kit.js';
+import {makeCharacter} from './char.js';
+import {CUTS, wordTime, ramp, ease} from './timing.js';
+
+export const LOC = [0, 40, 80, 120, 160];
+
+// light / fog / sky per location (shot index)
+export const LOOK = [
+  {key: '#e9dcc8', ki: 1.6, sky: '#7d8a92', skyBot: '#cfc9bb', fog: '#aeb0aa', hemiS: '#b8c2c6', hemiG: '#6b5a48', hi: 1.1, near: 18, far: 80},
+  {key: '#ffe2b8', ki: 2.3, sky: '#9cb8c6', skyBot: '#f1e4c6', fog: '#e6dcc4', hemiS: '#dfe6e6', hemiG: '#7a6048', hi: 1.15, near: 25, far: 95},
+  {key: '#ffdcae', ki: 2.4, sky: '#97b6c8', skyBot: '#f3e2c0', fog: '#e9dbbd', hemiS: '#e2e7e4', hemiG: '#7d6049', hi: 1.15, near: 28, far: 100},
+  {key: '#ffd8a4', ki: 2.4, sky: '#8fb0c6', skyBot: '#f4dfba', fog: '#eadab9', hemiS: '#e2e6e2', hemiG: '#7d6049', hi: 1.15, near: 35, far: 120},
+  {key: '#ffe0b0', ki: 2.4, sky: '#94b8cc', skyBot: '#f5e6c6', fog: '#ece0c2', hemiS: '#e4e9e6', hemiG: '#806450', hi: 1.15, near: 28, far: 100},
+];
+
+// liftable wooden house: house + needle beams + jackscrews + cribs + brick piers
+function liftableHouse(x, z, color, seed, root) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); root.add(g);
+  const top = new THREE.Group(); g.add(top);
+  top.add(house({color, seed, body: 4}));
+  top.children[0].position.y = 0.35;
+  // floor sill + needle beams (run front-back, sticking out in front)
+  top.add(M(B(3.5, 0.25, 4.5), MAT.woodDark, [0, 0.22, -2.2]));
+  for (const nx of [-1.25, 1.25]) top.add(M(B(0.28, 0.28, 5.4), MAT.timber, [nx, 0.06, -2.0]));
+  // piers stay on the ground
+  for (const px of [-1.5, 1.5]) for (const pz of [-0.3, -4.1]) g.add(M(B(0.4, 0.3, 0.4), MAT.brick, [px, 0.15, pz]));
+  const screws = [-1.25, 1.25].map((nx) => { const j = jackscrew(0.05); j.group.position.set(nx, 0, 0.45); g.add(j.group); return j; });
+  const cb = crib(10, 0.9); cb.group.position.set(-0.5, 0, -1.3); g.add(cb.group);
+  const set = (L, spin) => {
+    top.position.y = L;
+    screws.forEach((j) => j.setH(Math.max(0.02, L - 0.24 + 0.1), spin));
+    cb.show(Math.floor((L + 0.05) / 0.15));
+  };
+  set(0, 0);
+  return {group: g, set};
+}
+
+function debrisHeap(root, x, z, seed, n = 22, spread = 2.2) {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const L = 0.8 + r() * 2.2;
+    root.add(M(B(L, 0.1, 0.22), r() > 0.4 ? MAT.wood : MAT.woodDark,
+      [x + (r() - 0.5) * spread * 2, 0.25 + r() * 0.7, z + (r() - 0.5) * spread], [(r() - 0.5) * 0.6, r() * 3, (r() - 0.5) * 0.7], {hull: 0.012, lw: 1.8}));
+  }
+}
+
+function backdropRow(root, cx, seed, z0 = -24, colors = ['#c9b48a', '#b7c2a8', '#d2a98a', '#c7c0b0', '#a9b7bf']) {
+  const r = rng(seed);
+  for (let x = cx - 26; x < cx + 26; x += 5 + r() * 2) {
+    const h = farHouse(r, colors[Math.floor(r() * colors.length)]);
+    h.position.set(x, 0, z0 - r() * 8); h.rotation.y = (r() - 0.5) * 0.3; root.add(h);
+  }
+}
+
+export function buildWorld() {
+  initMats();
+  const scene = new THREE.Scene();
+  const root = new THREE.Group(); scene.add(root);
+  const sky = skyDome(); scene.add(sky);
+  scene.fog = new THREE.Fog('#e6dcc4', 25, 95);
+
+  // lights: warm key from upper left with shadows + hemisphere fill
+  const hemi = new THREE.HemisphereLight('#dfe6e6', '#7a6048', 1.1); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#ffe2b8', 2.3);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+  Object.assign(key.shadow.camera, {left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 80});
+  scene.add(key); scene.add(key.target);
+
+  // ground everywhere (mud), sand-coloured patches per location
+  root.add(ground(500, 200, MAT.mud, 0));
+
+  const anim = []; // per-frame callbacks (t, cam)
+  const chars = [];
+
+  // ===== L0: storm wreckage, flood water =====
+  {
+    const X = LOC[0];
+    const water = ground(70, 70, waterMat(), 0.32); water.position.x = X; water.position.z = -12; root.add(water);
+    anim.push((t) => { water.material.map.offset.set(t * 0.012, t * 0.02); });
+    // broken houses, tilted and sunk
+    const h1 = house({color: '#b8a88a', seed: 101, body: 4}); h1.position.set(X - 6, -0.9, -6); h1.rotation.set(0.05, 0.35, 0.16); root.add(h1);
+    const h2 = house({color: '#a9b4a2', seed: 102, body: 4, chimney: false}); h2.position.set(X + 7.5, -1.4, -9); h2.rotation.set(-0.04, -0.4, -0.22); root.add(h2);
+    // collapsed house: roof lying on a heap of planks
+    debrisHeap(root, X - 0.8, -3.4, 7, 34, 2.6);
+    for (const s of [-1, 1]) root.add(M(B(3.2, 0.16, 4.5), MAT.roof, [X - 0.8 + s * 1.3, 1.35, -3.6], [0.1, 0.25, -s * 0.5 + 0.12]));
+    debrisHeap(root, X + 4.2, -1.8, 8, 18, 1.8);
+    debrisHeap(root, X - 4.5, 0.6, 9, 14, 1.6);
+    // floating planks
+    const r = rng(77);
+    for (let i = 0; i < 12; i++) root.add(M(B(1 + r() * 1.5, 0.08, 0.22), MAT.wood, [X - 6 + r() * 12, 0.34, -1 + r() * 6], [0, r() * 3, 0], {hull: 0.01, lw: 1.6}));
+    // GALVESTON town sign, knocked over, half in water
+    const sg = signBoard('GALVESTON', {w: 2.7, h: 0.8, post: 0.9, bg: '#efe1c0', size: 170, seed: 51});
+    sg.position.set(X + 2.3, -0.25, 0.4); sg.rotation.set(-0.08, -0.25, -0.13); root.add(sg);
+    // crate stencilled 1900, floating
+    const cr = crate('1900', {s: 0.85, seed: 52}); cr.position.set(X - 1.6, 0.0, 2.6); cr.rotation.set(0.05, 0.45, -0.06); root.add(cr);
+    anim.push((t) => { cr.position.y = 0.0 + Math.sin(t * 1.6) * 0.04; cr.rotation.z = -0.06 + Math.sin(t * 1.1) * 0.03; });
+    const b0 = barrel(53); b0.position.set(X + 4.4, 0.05, 2.2); b0.rotation.set(1.4, 0.4, 0); root.add(b0);
+    // leaning telegraph pole
+    root.add(M(C(0.11, 0.14, 7, 8), MAT.woodDark, [X - 3.4, 3.0, -1.2], [0.1, 0, 0.28]));
+    root.add(M(B(1.8, 0.12, 0.12), MAT.woodDark, [X - 4.3, 6.1, -0.9], [0.1, 0, 0.28]));
+    // foreground broken piling near the lens (blurred)
+    root.add(M(C(0.16, 0.2, 2.6, 8), MAT.woodDark, [X - 0.15, 1.1, 5.8], [0.05, 0, 0.12]));
+    for (let i = 0; i < 7; i++) root.add(M(B(1.2 + r() * 1.4, 0.08, 0.22), MAT.woodDark, [X - 3 + r() * 8, 0.35, 3.5 + r() * 3.5], [0, r() * 3, 0], {hull: 0.015, lw: 2}));
+    backdropRow(root, X, 201, -26, ['#a39a88', '#9aa39a', '#b09c8a']);
+    const rc = rng(301);
+    for (let i = 0; i < 5; i++) { const c = cloud(rc, '#a8acad'); c.position.set(X - 40 + i * 20, 24 + rc() * 8, -70 - rc() * 20); root.add(c); }
+  }
+
+  // ===== L1: townspeople refuse to leave =====
+  {
+    const X = LOC[1];
+    { const pw = plankWalk(14, 1.8); pw.position.set(X, 0, 0.5); root.add(pw); }
+    const hA = house({color: '#c9b48a', seed: 111, body: 4}); hA.position.set(X - 2.1, 0, -1.4); root.add(hA);
+    const hB = house({color: '#a7b7a2', seed: 112, body: 4}); hB.position.set(X + 1.9, 0, -1.4); root.add(hB);
+    const hC = house({color: '#d0a98c', seed: 113, body: 4}); hC.position.set(X + 5.9, 0, -1.4); root.add(hC);
+    const bn = banner('KAMI TETAP DI SINI', {w: 3.3, h: 0.75, pole: 3.55, seed: 61, size: 116});
+    bn.group.position.set(X - 0.05, 0.2, -0.35); root.add(bn.group);
+    anim.push((t) => bn.wave(t));
+    const people = [
+      {x: X - 0.95, hat: 'top', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 3},
+      {x: X - 0.05, hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', glasses: true, seed: 4, hair: '#3a2a22', tie: '#2f5a4a'},
+      {x: X + 0.85, hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 5, hatColor: '#6a5440', tie: '#8c2f2a'},
+    ];
+    for (const p of people) { const c = makeCharacter(p); c.root.position.set(p.x, 0.23, 0.55); root.add(c.root); chars.push(c); }
+    const lp = lampPost(); lp.position.set(X + 2.9, 0.2, 1.05); root.add(lp);
+    const fb = barrel(62); fb.position.set(X - 2.55, 0, 2.65); root.add(fb);
+    debrisHeap(root, X - 4.8, 1.0, 12, 12, 1.4);
+    const cr = crate(null, {s: 0.7, seed: 63}); cr.position.set(X + 2.2, 0.2, 0.2); root.add(cr);
+    backdropRow(root, X, 202);
+    const rc = rng(302);
+    for (let i = 0; i < 4; i++) { const c = cloud(rc); c.position.set(X - 30 + i * 22, 26 + rc() * 8, -80); root.add(c); }
+  }
+
+  // ===== L2: whole streets jacked up =====
+  {
+    const X = LOC[2];
+    const t0 = wordTime(2, 'mendongkrak');
+    const hs = [[X - 3.9, '#c9b48a', 121], [X, '#b5c2ae', 122], [X + 3.9, '#d6b08f', 123]].map(([x, c, s]) => liftableHouse(x, -0.6, c, s, root));
+    hs.forEach((h, i) => anim.push((t) => {
+      const k = ramp(t, t0 + i * 0.35, CUTS[3] - 0.1 + i * 0.1);
+      h.set(1.5 * k, k * 9);
+    }));
+    const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
+    worker.root.position.set(X - 2.2, 0, 1.25); root.add(worker.root); chars.push(worker);
+    const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
+    worker2.root.position.set(X + 0.45, 0, 2.1); root.add(worker2.root); chars.push(worker2);
+    // the number sign swings up on its number word
+    const sg = signBoard(['2.156', 'BANGUNAN'], {w: 1.6, h: 0.95, post: 0.45, size: [190, 110], seed: 71});
+    const hinge = new THREE.Group(); hinge.position.set(X + 1.95, 0, 2.9); hinge.add(sg); root.add(hinge);
+    const tn = wordTime(2, 'dua');
+    anim.push((t) => { const k = ramp(t, tn - 0.15, tn + 0.45); hinge.rotation.x = -Math.PI / 2 * (1 - k) + Math.sin(Math.max(0, t - tn - 0.45) * 9) * 0.04 * Math.exp(-Math.max(0, t - tn - 0.45) * 3); hinge.visible = t > tn - 0.3; });
+    // timber pile in the foreground (right)
+    for (let i = 0; i < 6; i++) root.add(M(B(2.4, 0.2, 0.22), MAT.timber, [X + 3.6, 0.1 + Math.floor(i / 3) * 0.2, 4.7 + (i % 3) * 0.24], [0, 0.15, 0]));
+    const lp = lampPost(); lp.position.set(X - 5.9, 0, 1.4); root.add(lp);
+    { const r = rng(88); for (let i = 0; i < 6; i++) root.add(M(B(1 + r() * 1.2, 0.07, 0.2), MAT.wood, [X - 2 + r() * 5, 0.04, 3.6 + r() * 2.2], [0, r() * 3, 0], {hull: 0.012, lw: 2})); }
+    { const b = barrel(72); b.position.set(X - 4.6, 0, 2.3); root.add(b); }
+    backdropRow(root, X, 203);
+    const rc = rng(303);
+    for (let i = 0; i < 4; i++) { const c = cloud(rc); c.position.set(X - 30 + i * 22, 26 + rc() * 8, -80); root.add(c); }
+  }
+
+  // ===== L3: St. Patrick's Church rises =====
+  {
+    const X = LOC[3];
+    const g = new THREE.Group(); g.position.set(X, 0, -1); root.add(g);
+    const church = new THREE.Group(); g.add(church);
+    const brick = painted('#a65a42', 131, [0.5, 0.5], drawBrick);
+    const stoneTrim = painted('#d8ccb2', 132, [0.5, 0.5]);
+    const W = 10, H = 9, GA = 4.4, BD = 14;
+    const f = facade({w: W, h: H, gable: GA, depth: 0.5, mat: brick, body: BD, cornice: false, trimMat: stoneTrim,
+      windows: [
+        {x: -3, y: 2.2, w: 1.2, h: 3.6, arch: true, pointed: true, noLintel: true},
+        {x: 3, y: 2.2, w: 1.2, h: 3.6, arch: true, pointed: true, noLintel: true},
+        {x: 0, y: 6.2, w: 2.2, h: 2.2, round: true, noSill: true},
+        {x: -3, y: 6.6, w: 0.8, h: 1.6, arch: true, pointed: true, noLintel: true},
+        {x: 3, y: 6.6, w: 0.8, h: 1.6, arch: true, pointed: true, noLintel: true},
+      ],
+      door: {x: 0, w: 1.9, h: 3.4, arch: true, pointed: true}});
+    f.position.y = 0.6; church.add(f);
+    church.add(M(B(W + 0.4, 0.6, BD + 1), stoneTrim, [0, 0.3, -BD / 2]));  // stone plinth (lifts with church)
+    for (const sx of [-1, 1]) church.add(M(B(0.7, H + 0.6, 0.7), stoneTrim, [sx * (W / 2 + 0.05), (H + 0.6) / 2 + 0.3, 0.05])); // buttresses
+    // St. Patrick name painted on a stone panel above the door
+    const nm = M(B(3.6, 0.7, 0.12), [stoneTrim, stoneTrim, stoneTrim, stoneTrim, toon('#fff', {map: textTex('ST. PATRICK', {w: 1024, h: 200, bg: '#e2d6bc', size: 140, seed: 133})}), stoneTrim], [0, 4.85, 0.1]);
+    church.add(nm);
+    // tower with spire behind the gable
+    const tw = new THREE.Group(); tw.position.set(0, 0, -2.6); church.add(tw);
+    tw.add(M(B(3.2, 7.2, 3.2), brick, [0, 0.6 + H + 1.9, 0]));
+    for (const sx of [-0.75, 0.75]) tw.add(M(B(0.6, 1.6, 0.1), MAT.interior, [sx, 0.6 + H + 3.6, 1.62], [0, 0, 0], {hull: 0, lw: 1.6}));
+    tw.add(M(B(3.5, 0.3, 3.5), stoneTrim, [0, 0.6 + H + 5.6, 0]));
+    tw.add(M(new THREE.ConeGeometry(2.3, 6.5, 4), MAT.roof, [0, 0.6 + H + 9, 0], [0, Math.PI / 4, 0]));
+    tw.add(M(B(0.12, 1.2, 0.12), MAT.iron, [0, 0.6 + H + 12.8, 0], [0, 0, 0], {hull: 0.01}));
+    tw.add(M(B(0.7, 0.12, 0.12), MAT.iron, [0, 0.6 + H + 12.9, 0], [0, 0, 0], {hull: 0.01}));
+    // needle beams sticking out in front under the church, jackscrews and cribs stay on the ground
+    const xs = [-4.2, -3.0, -1.8, 1.8, 3.0, 4.2];
+    for (const x of xs) church.add(M(B(0.3, 0.3, 1.6), MAT.timber, [x, 0.15, 0.4]));
+    const screws = xs.map((x) => { const j = jackscrew(0.05); j.group.position.set(x, 0, 0.95); g.add(j.group); return j; });
+    const cribs = [-5.3, 5.3].map((x) => { const c = crib(11, 1.0); c.group.position.set(x, 0, 0.7); g.add(c.group); return c; });
+    g.add(M(B(W + 0.6, 0.22, 1), MAT.brick, [0, 0.11, -0.8])); // old foundation line
+    const tA = CUTS[3] + 0.25, tB = wordTime(3, 'meter', 'end');
+    anim.push((t) => {
+      const L = 1.5 * ramp(t, tA, tB);
+      church.position.y = L;
+      screws.forEach((j, i) => j.setH(Math.max(0.02, L - 0.07), L * 8 + i));
+      cribs.forEach((c) => c.show(Math.floor((L + 0.05) / 0.15)));
+    });
+    // workers at the screws
+    const w1 = makeCharacter({hat: 'bowler', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 31, armPose: 0.5, tie: '#2f5a4a'});
+    w1.root.position.set(X - 2.5, 0, 1.25); root.add(w1.root); chars.push(w1);
+    const w2 = makeCharacter({hat: 'cap', jacket: '#5d6b45', jacket2: '#47532f', seed: 32, hatColor: '#6a5440', armPose: 0.6});
+    w2.root.position.set(X + 2.45, 0, 1.3); root.add(w2.root); chars.push(w2);
+    // 3.000 TON board swings up on "tiga ribu ton"
+    const sg = signBoard(['3.000 TON'], {w: 1.9, h: 0.7, post: 0.7, size: 170, seed: 134});
+    const hinge = new THREE.Group(); hinge.position.set(X + 3.7, 0, 3.0); hinge.rotation.y = -0.2; hinge.add(sg); root.add(hinge);
+    const tn = wordTime(3, 'tiga');
+    anim.push((t) => { const k = ramp(t, tn - 0.15, tn + 0.45); hinge.children[0].rotation.x = -Math.PI / 2 * (1 - k); hinge.visible = t > tn - 0.3; });
+    // foreground crate + screw parts near the lens
+    const fc = crate(null, {s: 0.8, seed: 135}); fc.position.set(X - 4.6, 0, 4.6); fc.rotation.y = 0.3; root.add(fc);
+    backdropRow(root, X, 204, -30);
+    const rc = rng(304);
+    for (let i = 0; i < 5; i++) { const c = cloud(rc); c.position.set(X - 40 + i * 20, 30 + rc() * 8, -90); root.add(c); }
+  }
+
+  // ===== L4: sand pumped from the bay fills under raised houses =====
+  {
+    const X = LOC[4];
+    for (const [x, c, s] of [[X - 2.4, '#c9b48a', 141], [X + 1.6, '#a7b7a2', 142], [X + 5.6, '#d6b08f', 143]]) {
+      const h = house({color: c, seed: s, body: 4}); h.position.set(x, 1.8, -1.2); root.add(h);
+      h.add(M(B(3.5, 0.25, 4.5), MAT.woodDark, [0, -0.12, -2.2]));
+      for (const px of [-1.5, 1.5]) for (const pz of [-0.2, -2.2, -4.1]) root.add(M(B(0.22, 1.8, 0.22), MAT.timber, [x + px, 0.9, -1.2 + pz]));
+    }
+    // raised plank walkway at the new street level, on posts
+    const pw = plankWalk(12, 1.4); pw.position.set(X + 1.6, 1.62, 0.6); root.add(pw);
+    for (let x = X - 4; x <= X + 7; x += 2.2) for (const z of [0.05, 1.15]) root.add(M(B(0.16, 1.8, 0.16), MAT.timber, [x, 0.9, z]));
+    // sand rising underneath
+    const sand = new THREE.Mesh(B(30, 1, 12), MAT.sand); ink(sand, {hull: 0, lw: 2});
+    sand.position.set(X + 1, 0, -2); root.add(sand);
+    // dredge pipe on a trestle, from the bay (right) to a mouth over the street
+    const pipeMat = painted('#55606a', 151, [4, 1], (g, w, h) => { for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(30,25,30,0.45)'; g.fillRect(x, 0, 8, h); } }, 0.8);
+    const pipe = M(C(0.34, 0.34, 16, 16), pipeMat, [X + 7.8, 3.9, 3.2], [0, 0, Math.PI / 2 + 0.06]);
+    root.add(pipe);
+    const elbow = M(C(0.3, 0.36, 1.1, 16), pipeMat, [X - 0.3, 3.45, 3.2]);
+    root.add(M(new THREE.SphereGeometry(0.36, 16, 10), pipeMat, [X - 0.3, 3.92, 3.2], [0, 0, 0], {edges: false}));
+    root.add(elbow);
+    for (let x = X + 1.5; x < X + 16; x += 3.2) {
+      for (const dz of [-0.45, 0.45]) root.add(M(B(0.16, 3.7, 0.16), MAT.woodDark, [x, 1.85, 3.2 + dz], [dz * 0.2, 0, 0]));
+      root.add(M(B(0.2, 0.16, 1.2), MAT.woodDark, [x, 3.5, 3.2]));
+    }
+    // falling sand-water stream + mound
+    const stream = M(C(0.22, 0.34, 1, 12), toon('#d9b97e', {transparent: true, opacity: 0.92}), [X - 0.3, 0, 3.2], [0, 0, 0], {hull: 0, edges: true, lw: 1.6, thresh: 80});
+    root.add(stream);
+    const mound = M(new THREE.ConeGeometry(1.5, 0.9, 20), MAT.sand, [X - 0.3, 0, 3.1], [0, 0, 0], {hull: 0.02, edges: false});
+    root.add(mound);
+    const sign = signBoard(['PASIR DARI TELUK'], {w: 2.0, h: 0.52, post: 0.1, size: 120, seed: 152});
+    sign.position.set(X + 1.15, 3.45, 3.78); root.add(sign);
+    const man = makeCharacter({hat: 'top', glasses: true, jacket: '#3e5c7a', jacket2: '#2f4760', seed: 41});
+    man.root.position.set(X - 1.6, 1.85, 0.7); root.add(man.root); chars.push(man);
+    const tS = wordTime(4, 'kini'), tE = wordTime(4, 'teluk', 'end');
+    anim.push((t) => {
+      const k = ramp(t, tS - 0.6, tE + 0.2);
+      const lvl = 0.05 + 1.5 * k;
+      sand.scale.y = lvl; sand.position.y = lvl / 2;
+      mound.position.y = lvl + 0.4; mound.scale.setScalar(0.6 + 0.4 * k);
+      const top = 2.95, bot = lvl + 0.75; stream.scale.y = top - bot; stream.position.y = (top + bot) / 2;
+      stream.material.map && (stream.material.map.offset.y = -t);
+    });
+    // foreground barrel near lens
+    const fb = barrel(153); fb.position.set(X - 4.0, 0, 5.2); root.add(fb);
+    backdropRow(root, X, 205, -28);
+    const rc = rng(305);
+    for (let i = 0; i < 4; i++) { const c = cloud(rc); c.position.set(X - 30 + i * 22, 26 + rc() * 8, -80); root.add(c); }
+  }
+
+  return {scene, root, sky, key, hemi, anim, chars};
+}
+
+// ---------- camera plan (see camera_plan.md) ----------
+const V = (a) => new THREE.Vector3(...a);
+export function shotPlan() {
+  const c = CUTS;
+  return [
+    {loc: 0, keys: [
+      {t: c[0] - 0.01, p: [-2.6, 8.6, 16.5], l: [0.2, 1.0, -0.5]},
+      {t: wordTime(0, 'Galveston'), p: [1.2, 3.4, 10.4], l: [1.7, 1.5, -0.6]},
+      {t: c[1] + 0.2, p: [2.0, 2.4, 8.0], l: [2.1, 1.45, -0.2]}]},
+    {loc: 1, keys: [
+      {t: c[1] - 0.2, p: [38.3, 1.65, 4.3], l: [39.5, 1.85, 0]},
+      {t: c[2] + 0.2, p: [40.75, 1.5, 3.55], l: [40.2, 1.95, 0]}]},
+    {loc: 2, keys: [
+      {t: c[2] - 0.2, p: [78.4, 3.0, 11.6], l: [79.6, 2.9, -0.5]},
+      {t: wordTime(2, 'dua'), p: [80.3, 2.1, 8.9], l: [80.9, 2.3, 0.2]},
+      {t: c[3] + 0.2, p: [81.2, 1.75, 7.0], l: [81.6, 2.0, 1.2]}]},
+    {loc: 3, keys: [
+      {t: c[3] - 0.2, p: [118.6, 1.35, 9.6], l: [119.6, 1.5, 0]},
+      {t: wordTime(3, 'tiga'), p: [121.6, 1.9, 8.6], l: [123.0, 1.7, 1.8]},
+      {t: c[4] + 0.2, p: [120.6, 3.4, 17.5], l: [120.1, 7.6, -1]}]},
+    {loc: 4, keys: [
+      {t: c[4] - 0.2, p: [155.8, 2.4, 10.0], l: [157.4, 2.6, 0]},
+      {t: wordTime(4, 'pasir'), p: [159.0, 2.5, 9.3], l: [159.6, 2.6, 0.6]},
+      {t: c[5], p: [159.9, 2.6, 8.9], l: [160.1, 2.6, 0.8]}]},
+  ].map((s) => ({...s,
+    pc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.p)), false, 'centripetal'),
+    lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
+    T: s.keys.map((k) => k.t)}));
+}
+
+export function shotAt(t) {
+  let i = 0; while (i < CUTS.length - 2 && t >= CUTS[i + 1]) i++;
+  return i;
+}
+export {ease};

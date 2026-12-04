@@ -1,0 +1,35 @@
+{
+ "total": 19.863,
+ "sentences": [
+  {
+   "i": 0,
+   "text": "Tahun sembilan belas ratus, badai meratakan kota Galveston, Texas.",
+   "start": 0.0,
+   "end": 4.61
+  },
+  {
+   "i": 1,
+   "text": "Tapi warganya menolak pergi.",
+   "start": 4.89,
+   "end": 6.601
+  },
+  {
+   "i": 2,
+   "text": "Lalu mereka mendongkrak dua ribu seratus lima puluh enam bangunan.",
+   "start": 6.881,
+   "end": 10.838
+  },
+  {
+   "i": 3,
+   "text": "Gereja Santo Patrick, tiga ribu ton, naik satu setengah meter.",
+   "start": 11.118,
+   "end": 15.412
+  },
+  {
+   "i": 4,
+   "text": "Jadi, kota itu kini berdiri di atas pasir dari teluk.",
+   "start": 15.692,
+   "end": 19.163
+  }
+ ]
+}
