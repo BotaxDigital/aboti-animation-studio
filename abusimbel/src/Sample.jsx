@@ -57,8 +57,8 @@ const Finish = {
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.38);                     // rich, clear colour
-      col.rgb = (col.rgb - 0.5) * 1.14 + 0.51;                     // crisper contrast
+      col.rgb = mix(vec3(l), col.rgb, 1.3);                     // rich, clear colour
+      col.rgb = (col.rgb - 0.5) * 1.12 + 0.51;                     // crisper contrast
       col.rgb *= mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,
 };
