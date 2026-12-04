@@ -7,6 +7,7 @@ import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.j
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {buildWorld, shotPlan, shotAt, pathU, diveAt, LOOK, LOC, SHOT_T, STORM, stormK} from './world.js';
 import {lineMats, WORLD_INK} from './kit.js';
@@ -98,6 +99,7 @@ function Scene({t}) {
     };
     bokeh.render = (renderer, ...rest) => { lines.forEach((o) => { o.visible = false; }); renderMask(renderer); bokehRender(renderer, ...rest); lines.forEach((o) => { o.visible = true; }); };
     composer.addPass(bokeh);
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.width / 2, size.height / 2), 0.32, 0.5, 0.88)); // warm glow on highlights
     const fin = new ShaderPass(Finish); fin.uniforms.tMask.value = maskRT.texture; composer.addPass(fin);
     composer.addPass(new OutputPass());
     composer.setPixelRatio(1);

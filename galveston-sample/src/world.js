@@ -1,6 +1,7 @@
 // All five locations in one scene at different x offsets, plus per-frame animation.
 import * as THREE from 'three';
 import {
+  scatterGround,
   paintTex, MAT, initMats, M, B, C, ink, toon, painted, drawSiding, drawWood, house, jackscrew, crib, barrel, crate, lampPost,
   signBoard, banner, plankWalk, farHouse, rowboat, ground, waterSurface, waveH, skyDome, cloud, textTex, rng, facade, drawBrick,
 } from './kit.js';
@@ -567,6 +568,18 @@ export function buildWorld() {
     wk.root.position.set(X + 2.9, 1.85, 0.7); root.add(wk.root); chars.push(wk);
   }
 
+  { const r = rng(410); // working clutter at the edges of each work site
+    for (const [X, sd] of [[LOC[2], 411], [LOC[3], 412], [LOC[4], 413]]) for (const side of [-1, 1]) {
+      const bx = X + side * (6.8 + r() * 1.2), bz = 1.2 + r() * 1.5;
+      for (let i = 0; i < 3; i++) { const b = barrel(sd + i); b.position.set(bx + (i % 2) * 0.7 * -side, 0, bz + i * 0.55); b.rotation.y = r() * 3; root.add(b); }
+      const c1 = crate(null, {s: 0.75, seed: sd + 5}); c1.position.set(bx - side * 1.3, 0, bz + 1.6); c1.rotation.y = r(); root.add(c1);
+      const c2 = crate(null, {s: 0.6, seed: sd + 6}); c2.position.set(bx - side * 1.3, 0.75, bz + 1.6); c2.rotation.y = r() + 0.3; root.add(c2);
+    } }
+  // ground dressing: gravel, pebbles, rocks and weeds on the streets; shells and pebbles on the beach, grass on the wall top
+  for (const [X, sd] of [[LOC[2], 401], [LOC[3], 402], [LOC[4], 403]]) scatterGround(root, [X - 14, X + 14, -3, 18], {seed: sd, pebbles: 2600, rocks: 90, tufts: 260, keep: (x, z) => Math.abs(x - X) > 2.5 || z > 6});
+  { const X = LOC[1], bY = (z) => 0.55 - (z - 8.8) * 0.112;
+    scatterGround(root, [X - 18, X + 18, 3.4, 14.5], {seed: 404, pebbles: 1500, rocks: 25, tufts: 60, palette: ['#e9dcc4', '#d8c3a0', '#bfa785', '#f2e8d8', '#9d8a74'], grass: ['#9aa35a', '#b3b06a'], groundY: (x, z) => bY(z) + 0.3, keep: (x, z) => z < 6 || Math.abs(x - X) > 4 || z > 12});
+    scatterGround(root, [X - 18, X + 18, -16, -0.9], {seed: 405, pebbles: 300, rocks: 10, tufts: 700, groundY: () => 5.2}); }
   return {scene, root, sky, key, hemi, anim, chars, A};
 }
 

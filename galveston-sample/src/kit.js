@@ -229,7 +229,7 @@ export function initMats() {
   }, 0.6, {bumpScale: 2, rough: 0.5, metal: 0.45});
   MAT.brick = painted('#a4553f', 15, [0.5, 0.5], drawBrick, 1, {bump: heightTex(brickHeight, {seed: 15, rep: [0.5, 0.5]}), bumpScale: 4});
   MAT.stone = painted('#cdbfa6', 16, [0.4, 0.4], drawBrick, 1.4, {bump: heightTex(brickHeight, {seed: 16, rep: [0.4, 0.4]}), bumpScale: 4});
-  { const mt = paintTex('#8f7658', {seed: 17, w: 1024, h: 1024, rep: [0.11, 0.11], draw: drawRoad, wear: 1.5}); MAT.mud = toon('#fff', {map: mt, bump: mt, bumpScale: 2}); }
+  { const mt = paintTex('#9a7f5e', {seed: 17, w: 2048, h: 2048, rep: [0.22, 0.22], draw: (g, w, h, r) => { drawRoad(g, w, h, r); drawRoad(g, w, h, r); }, wear: 1.5}); MAT.mud = toon('#fff', {map: mt, bump: mt, bumpScale: 4}); }
   MAT.sand = painted('#e2c48c', 18, [0.15, 0.15], (g, w, h, r) => {
     for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(150,110,60,${0.15 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 2, 2); }
   }, 0.6, {bumpScale: 1.5});
@@ -609,4 +609,29 @@ export function cloud(r, color = '#f4ecdc') {
     g.add(m);
   }
   return g;
+}
+
+// Ground dressing: thousands of instanced pebbles, gravel, rocks and grass tufts so the ground reads as real terrain.
+// area = [x0, x1, z0, z1]; keep = (x, z) => false to leave a spot clear; groundY = (x, z) => height.
+export function scatterGround(root, area, {seed = 1, pebbles = 1400, rocks = 60, tufts = 260, palette = ['#7a6a58', '#8c7a66', '#5f5348', '#9c8a74', '#6b5a48'], grass = ['#6f8a3c', '#88a04a', '#5c7433', '#a3a95a'], keep = () => true, groundY = () => 0} = {}) {
+  const r = rng(seed), [x0, x1, z0, z1] = area, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+  const pick = () => { for (let k = 0; k < 20; k++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (keep(x, z)) return [x, z]; } return null; };
+  const inst = (geo, mat, n, place) => {
+    const im = new THREE.InstancedMesh(geo, mat, n); let c = 0;
+    for (let i = 0; i < n; i++) { const s = pick(); if (!s) continue; place(s[0], s[1]); im.setMatrixAt(c, m4.compose(p, q, sc)); im.setColorAt(c, col); c++; }
+    im.count = c; im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; root.add(im); return im;
+  };
+  const stoneMat = new THREE.MeshStandardMaterial({roughness: 0.92, metalness: 0, flatShading: true});
+  const peb = new THREE.IcosahedronGeometry(1, 0);
+  inst(peb, stoneMat, pebbles, (x, z) => { const s = 0.02 + r() * r() * 0.07; p.set(x, groundY(x, z) + s * 0.25, z); e.set(r() * 3, r() * 3, r() * 3); q.setFromEuler(e); sc.set(s * (0.8 + r() * 0.6), s * (0.45 + r() * 0.3), s * (0.8 + r() * 0.6)); col.set(palette[Math.floor(r() * palette.length)]).offsetHSL(0, 0, (r() - 0.5) * 0.08); });
+  const rock = new THREE.DodecahedronGeometry(1, 0);
+  inst(rock, stoneMat, rocks, (x, z) => { const s = 0.12 + r() * 0.22; p.set(x, groundY(x, z) + s * 0.2, z); e.set(r() * 3, r() * 3, r() * 3); q.setFromEuler(e); sc.set(s * (0.9 + r() * 0.5), s * (0.55 + r() * 0.3), s * (0.9 + r() * 0.5)); col.set(palette[Math.floor(r() * palette.length)]); });
+  // grass tuft: 7 curved blades merged into one geometry
+  const pos = [], nrm = []; const rb = rng(seed + 7);
+  for (let b = 0; b < 18; b++) { const a = rb() * 6.28, lean = 0.25 + rb() * 0.5, h = 0.45 + rb() * 0.6, w = 0.07; const ox = (rb() - 0.5) * 0.25, oz = (rb() - 0.5) * 0.25; const dx = Math.cos(a), dz = Math.sin(a);
+    const P = (u, side) => [ox + dx * lean * u * u + side * w * (1 - u) * -dz, h * u, oz + dz * lean * u * u + side * w * (1 - u) * dx];
+    for (let k = 0; k < 3; k++) { const u0 = k / 3, u1 = (k + 1) / 3; const A = P(u0, -1), Bq = P(u0, 1), Cq = P(u1, -1), D = P(u1, 1); pos.push(...A, ...Bq, ...Cq, ...Bq, ...D, ...Cq); for (let j = 0; j < 6; j++) nrm.push(dx * 0.3, 0.9, dz * 0.3); } }
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  const tm = new THREE.MeshStandardMaterial({roughness: 0.8, side: THREE.DoubleSide});
+  inst(tg, tm, tufts, (x, z) => { const s = 0.3 + r() * 0.35; p.set(x, groundY(x, z), z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.8 + r() * 0.6), s); col.set(grass[Math.floor(r() * grass.length)]); });
 }
