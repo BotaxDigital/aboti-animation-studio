@@ -126,7 +126,18 @@ function Scene({t}) {
     let p, l, roll = 0;
     const t0 = SHOT_T[si], t1 = SHOT_T[si + 1];
     const n = s.T.length;
-    if (s.diveIn && t < s.T[1]) {               // out of the opening surface, decelerating to rest at the first hold
+    // fly between neighbouring locations: rest at the last hold, crane up and back (a wide reveal), glide over, settle at the first hold
+    const flyA = s.flyOut ? s : s.flyIn ? plan[si - 1] : null, flyB = s.flyOut ? plan[si + 1] : s.flyIn ? s : null;
+    const fa = flyA && flyA.T[flyA.T.length - 2] + flyA.H[flyA.T.length - 2], fb = flyB && flyB.T[1];
+    if (flyA && t > fa && t < fb) {
+      const x = (t - fa) / (fb - fa), e = x * x * x * (x * (6 * x - 15) + 10);            // smootherstep: leaves and arrives at rest
+      const P0 = flyA.pc.getPoint((flyA.T.length - 2) / (flyA.T.length - 1)), P3 = flyB.pc.getPoint(1 / (flyB.T.length - 1));
+      const L0 = flyA.lc.getPoint((flyA.T.length - 2) / (flyA.T.length - 1)), L3 = flyB.lc.getPoint(1 / (flyB.T.length - 1));
+      const lift = new THREE.Vector3(0, 11, 14), P1 = P0.clone().add(lift), P2 = P3.clone().add(lift);
+      const bz = (a, b2, c, d, u) => a.clone().multiplyScalar((1 - u) ** 3).addScaledVector(b2, 3 * (1 - u) ** 2 * u).addScaledVector(c, 3 * (1 - u) * u * u).addScaledVector(d, u ** 3);
+      p = bz(P0, P1, P2, P3, e); const xl = Math.min(1, x / 0.6), el = xl * xl * (3 - 2 * xl); l = L0.clone().lerp(L3, el);   // turn early to the next scene l.y -= Math.sin(Math.PI * e) * 1.5;
+      roll = 0;
+    } else if (s.diveIn && t < s.T[1]) {               // out of the opening surface, decelerating to rest at the first hold
       const q = diveAt(s.diveIn, 1 - (t - t0) / (s.T[1] - t0), s.T[1] - t0); p = q.p; l = q.l; roll = s.R[1] * (t - t0) / (s.T[1] - t0);
     } else if (s.diveOut && t > s.T[n - 2] + s.H[n - 2]) { // from the last hold straight into the surface, always accelerating
       const a = s.T[n - 2] + s.H[n - 2];
@@ -152,7 +163,7 @@ function Scene({t}) {
       }
     }
     const fov = 80; let zoom = 0;
-    for (const c of SHOT_T.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.8 * (1 - d / TZ)); }
+    for (const [ci, c] of SHOT_T.slice(1, -1).entries()) { if (plan[ci].flyOut) continue; const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.8 * (1 - d / TZ)); }
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
     camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
@@ -169,7 +180,7 @@ function Scene({t}) {
     W.sky.position.copy(camera.position);
     W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi * 0.45; // most fill now comes from the sky environment
     W.key.color.set(L.key); W.key.intensity = L.ki;
-    const cx = LOC[s.loc];
+    const cx = flyA && t > fa && t < fb ? l.x : LOC[s.loc];
     W.key.target.position.set(cx + 1, 0, 0);
     W.key.position.set(cx + 1 - 12, 18, 12);
     W.key.target.updateMatrixWorld();

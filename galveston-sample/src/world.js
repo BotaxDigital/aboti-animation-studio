@@ -622,7 +622,7 @@ const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new T
 // key: camera arrives at t and stays still for h seconds.
 export function shotPlan(A) {
   const T = SHOT_T, D = 0, D0 = ZOOM.D0;
-  const M = ZOOM.MOVE;
+  const M = ZOOM.MOVE, FLY = 3.4;
   // keys built from (arrival, departure): the camera arrives, breathes in a hold, departs M s (or a given time) later
   const K = (t, dep, p, l, r = 0) => ({t, h: Math.max(0, dep - t), p, l, r});
   const shots = [
@@ -631,21 +631,21 @@ export function shotPlan(A) {
       K(1.3 + M, S[1].start - 0.25, [-0.2, 3.1, 6.8], [0.8, 0.8, -1.4], 0.03),                          // the flattened town
       K(S[1].start - 0.25 + M, T[1] - M, [-3.0, 1.15, 3.6], [-4.4, 1.1, -5.5], -0.02),                 // "lebih dari enam ribu": wrecked homes in the water
       {t: T[1], ...at(A.sign0, D0)}]},
-    {loc: 2, inA: A.banner, outA: A.screw2b, keys: [
+    {loc: 2, inA: A.banner, flyOut: true, keys: [
       {t: T[1], ...at(A.banner, D0)},
       K(T[1] + M, S[2].end + 0.5, [75.4, 2.4, 8.4], [75.6, 1.8, 1.0]),                                // trio + banner
-      K(S[2].end + 0.5 + M, S[4].start - 0.9, [79.6, 1.7, 8.0], [80.4, 0.9, 0.5]),                     // houses on jacks, "2.156"
-      K(S[4].start - 0.9 + M, T[2] - M, [82.3, 2.3, 6.4], [83.6, 2.1, -0.2]),                          // family on the rising porch
-      {t: T[2], ...at(A.screw2b, D0)}]},
-    {loc: 3, inA: A.screw3, outA: A.sack2, keys: [
-      {t: T[2], ...at(A.screw3, D0)},
-      K(T[2] + M, S[6].start - 0.6, [120.0, 1.7, 11.2], [120.0, 3.6, 0], 0.02),                        // church rises, 3.000 TON
+      K(S[2].end + 0.5 + M, S[4].start - 0.9, [79.8, 2.6, 12.5], [80.4, 1.8, 0.5]),                     // houses on jacks, "2.156"
+      K(S[4].start - 0.9 + M, T[2] - FLY / 2, [82.6, 3.2, 11.5], [83.4, 2.6, -0.2]),                    // family on the rising porch
+      {t: T[2], p: [101, 16, 30], l: [101, 3, 0]}]},                                                    // (fly: crane up and back, glide to the church)
+    {loc: 3, flyIn: true, outA: A.sack2, keys: [
+      {t: T[2], p: [101, 16, 30], l: [101, 3, 0]},
+      K(T[2] + FLY / 2, S[6].start - 0.6, [120.0, 2.6, 16.5], [120.0, 4.6, 0], 0.02),                   // the whole church rises, 3.000 TON
       K(S[6].start - 0.6 + M, T[3] - M, [120.5, 2.3, 4.8], [120.0, 2.1, -1.6]),                        // Mass through the open door
       {t: T[3], ...at(A.sack2, D0)}]},
     {loc: 4, inA: A.sand, outA: A.mound, keys: [
       {t: T[3], ...at(A.sand, D0)},
-      K(T[3] + M, S[8].start - 0.6, [165.5, 4.6, 11.0], [174.0, 2.4, 1.5]),                            // pipe on the trestle to the dredge in the bay
-      K(S[8].start - 0.6 + M, T[4] - M, [160.5, 3.45, 10.4], [160.2, 2.4, 1.5]),                       // town on the new sand
+      K(T[3] + M, S[8].start - 0.6, [170.5, 7.5, 28.0], [176.0, 2.8, 2.5]),                            // pipe on the trestle to the dredge in the bay
+      K(S[8].start - 0.6 + M, T[4] - M, [160.5, 4.2, 14.5], [160.2, 2.8, 1.5]),                       // town on the new sand
       {t: T[4], ...at(A.mound, D0)}]},
     {loc: 1, inA: A.beach, keys: [
       {t: T[4], ...at(A.beach, D0)},
