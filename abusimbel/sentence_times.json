@@ -1,83 +1,161 @@
 {
- "total": 60.0,
+ "total": 142.671,
  "sentences": [
   {
    "i": 0,
-   "text": "Tahun sembilan belas enam puluh empat, sebuah kuil berumur tiga ribu tahun akan tenggelam.",
-   "start": 0.0,
-   "end": 5.268
+   "text": "Lebih dari tiga ribu tahun lalu, Firaun Ramses yang Kedua memahat kuil raksasa langsung ke tebing batu pasir di tepi Sungai Nil.",
+   "start": 0.08,
+   "end": 7.71
   },
   {
    "i": 1,
-   "text": "Mesir sedang membangun bendungan Aswan, yang akan membuat danau raksasa di sungai Nil.",
-   "start": 5.868,
-   "end": 10.555
+   "text": "Empat patung dirinya, masing-masing setinggi dua puluh meter, menjaga pintu kuil itu.",
+   "start": 8.27,
+   "end": 13.05
   },
   {
    "i": 2,
-   "text": "Kuil Abu Simbel, dengan empat patung Ramses setinggi dua puluh meter, ada tepat di jalur air.",
-   "start": 11.155,
-   "end": 16.461
+   "text": "Lalu, pada tahun sembilan belas enam puluh, Mesir mulai membangun Bendungan Tinggi Aswan.",
+   "start": 13.69,
+   "end": 18.7
   },
   {
    "i": 3,
-   "text": "Tapi dunia menolak kehilangannya.",
-   "start": 17.561,
-   "end": 19.341
+   "text": "Bendungan itu akan menciptakan danau raksasa, dan Abu Simbel akan tenggelam untuk selamanya.",
+   "start": 19.19,
+   "end": 24.56
   },
   {
    "i": 4,
-   "text": "Lalu para pekerja menggergaji kuil itu menjadi lebih dari seribu balok.",
-   "start": 19.941,
-   "end": 23.9
+   "text": "Dunia menjawab dengan satu seruan: selamatkan Abu Simbel!",
+   "start": 25.11,
+   "end": 29.18
   },
   {
    "i": 5,
-   "text": "Setiap balok beratnya dua puluh sampai tiga puluh ton.",
-   "start": 24.5,
-   "end": 27.548
+   "text": "Lebih dari lima puluh negara mengirim uang, insinyur, dan para ahli.",
+   "start": 29.62,
+   "end": 33.98
   },
   {
    "i": 6,
-   "text": "Wajah Ramses diangkat dengan crane, perlahan, sepotong demi sepotong.",
-   "start": 28.648,
-   "end": 32.773
+   "text": "Rencananya terdengar mustahil: memotong kuil menjadi potongan-potongan, lalu menyusunnya kembali di atas bukit.",
+   "start": 34.48,
+   "end": 40.77
   },
   {
    "i": 7,
-   "text": "Setiap balok diberi nomor, lalu dibawa ke atas bukit.",
-   "start": 33.373,
-   "end": 36.516
+   "text": "Pertama, para pekerja membangun tanggul sementara untuk menahan air yang terus naik.",
+   "start": 42.26,
+   "end": 47.06
   },
   {
    "i": 8,
-   "text": "Di sana, kuil disusun ulang seperti puzzle raksasa.",
-   "start": 37.616,
-   "end": 40.768
+   "text": "Lalu batu di atas kuil dibongkar, ton demi ton, dengan alat berat dan tangan manusia.",
+   "start": 47.55,
+   "end": 52.96
   },
   {
    "i": 9,
-   "text": "Enam puluh lima meter lebih tinggi, dan dua ratus meter dari sungai.",
-   "start": 41.368,
-   "end": 45.093
+   "text": "Batu pasirnya rapuh, jadi para ahli menyuntikkan resin untuk menguatkannya.",
+   "start": 53.5,
+   "end": 57.74
   },
   {
    "i": 10,
-   "text": "Di atasnya, mereka membangun gunung buatan dari beton dan batu.",
-   "start": 46.193,
-   "end": 49.759
+   "text": "Setelah itu, gergaji mulai bekerja.",
+   "start": 58.23,
+   "end": 60.51
   },
   {
    "i": 11,
-   "text": "Tahun sembilan belas enam puluh delapan, kuil itu dibuka kembali.",
-   "start": 50.359,
-   "end": 54.184
+   "text": "Di bagian yang paling halus, seperti wajah Ramses, mereka memotong dengan gergaji tangan, milimeter demi milimeter.",
+   "start": 60.95,
+   "end": 67.88
   },
   {
    "i": 12,
-   "text": "Ramses masih duduk di sana, kini aman dari air.",
-   "start": 54.784,
-   "end": 57.583
+   "text": "Pahat dan palu merapikan setiap potongan, supaya tidak ada yang retak.",
+   "start": 68.46,
+   "end": 72.44
+  },
+  {
+   "i": 13,
+   "text": "Kuil itu dipotong menjadi lebih dari seribu balok.",
+   "start": 73.05,
+   "end": 75.86
+  },
+  {
+   "i": 14,
+   "text": "Setiap balok diberi nomor, supaya kelak bisa kembali ke tempatnya yang tepat.",
+   "start": 76.31,
+   "end": 80.36
+  },
+  {
+   "i": 15,
+   "text": "Beratnya rata-rata dua puluh ton, ada yang sampai tiga puluh ton.",
+   "start": 80.9,
+   "end": 84.79
+  },
+  {
+   "i": 16,
+   "text": "Lalu tibalah saat yang paling menegangkan.",
+   "start": 85.28,
+   "end": 88.06
+  },
+  {
+   "i": 17,
+   "text": "Crane mengangkat wajah Ramses perlahan, sementara para pekerja menahan tali di bawahnya.",
+   "start": 88.52,
+   "end": 93.79
+  },
+  {
+   "i": 18,
+   "text": "Balok demi balok diangkut naik ke tempat yang aman.",
+   "start": 94.28,
+   "end": 97.51
+  },
+  {
+   "i": 19,
+   "text": "Lokasi barunya enam puluh lima meter lebih tinggi, dan dua ratus meter lebih jauh dari sungai.",
+   "start": 99.14,
+   "end": 104.55
+  },
+  {
+   "i": 20,
+   "text": "Di sana, balok-balok disusun kembali seperti puzzle raksasa.",
+   "start": 105.03,
+   "end": 108.88
+  },
+  {
+   "i": 21,
+   "text": "Para tukang batu mengisi sambungan dengan adukan sewarna pasir, sampai bekasnya hampir tak terlihat.",
+   "start": 109.38,
+   "end": 115.16
+  },
+  {
+   "i": 22,
+   "text": "Di belakang kuil, dibangun kubah beton raksasa, lalu ditimbun menjadi bukit buatan.",
+   "start": 115.69,
+   "end": 120.86
+  },
+  {
+   "i": 23,
+   "text": "Pada tahun sembilan belas enam puluh delapan, setelah empat tahun bekerja, Abu Simbel diresmikan kembali.",
+   "start": 121.38,
+   "end": 127.14
+  },
+  {
+   "i": 24,
+   "text": "Dan dua kali setahun, sinar matahari pagi masih menembus jauh ke dalam kuil, menyinari patung Ramses di ruang terdalam.",
+   "start": 127.57,
+   "end": 135.13
+  },
+  {
+   "i": 25,
+   "text": "Kuil berusia tiga ribu tahun itu selamat, berkat tangan ribuan pekerja.",
+   "start": 135.7,
+   "end": 140.19
   }
  ]
 }

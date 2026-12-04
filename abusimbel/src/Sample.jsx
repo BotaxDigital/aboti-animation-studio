@@ -178,8 +178,10 @@ function Scene({t}) {
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
     W.sky.material.uniforms.top.value.set(L.sky); W.sky.material.uniforms.bot.value.set(L.skyBot);
     W.sky.position.copy(camera.position);
-    W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi * 0.45; // most fill now comes from the sky environment
-    W.key.color.set(L.key); W.key.intensity = L.ki;
+    const inK = W.inside ? W.inside(camera.position) : 0; // inside the temple: the daylight outside does not reach in
+    W.scene.environmentIntensity = envI * (1 - 0.85 * inK);
+    W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi * 0.45 * (1 - 0.85 * inK); // most fill now comes from the sky environment
+    W.key.color.set(L.key); W.key.intensity = L.ki * (1 - 0.9 * inK);
     const C0 = flyA && t > fa && t < fb ? [l.x, l.y - 6, l.z] : LOCP[s.loc];
     W.key.target.position.set(C0[0], C0[1], C0[2]);
     W.key.position.set(C0[0] - 34, C0[1] + 52, C0[2] + 30);

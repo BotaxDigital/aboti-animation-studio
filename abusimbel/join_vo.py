@@ -1,5 +1,5 @@
 import wave, json, struct
-gaps=[0.6,0.6,1.1,0.6,0.6,1.1,0.6,1.1,0.6,1.1,0.6,0.6]  # long pause at location changes
+gaps=[0.75]*25; gaps[6]=1.4; gaps[18]=1.4  # long pause at location changes (dive after 6, fly after 18)
 t=0.0; out=[]; frames=b''
 lines=open('vo_lines.txt').read().strip().split('\n')
 for i,l in enumerate(lines):

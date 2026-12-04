@@ -187,6 +187,12 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   if (prop === 'bigsaw') { const g = hand(1); addFlat(g, [[-0.04, 0.03], [0.04, 0.03], [0.07, -1.25], [-0.09, -1.25]], '#a9afb6', 20); for (let k = 0; k < 9; k++) addFlat(g, [[-0.09, -0.15 - k * 0.12], [-0.13, -0.21 - k * 0.12], [-0.09, -0.27 - k * 0.12]], '#7c8288', 21); addFlat(g, [[-0.06, 0.12], [0.06, 0.12], [0.06, -0.05], [-0.06, -0.05]], '#a07850', 22); }
   if (prop === 'brush') { const h = hand(1); addFlat(h, limb(0, 0.03, 0, -0.28, 0.025, 0.025), '#a07850', 20); addFlat(h, [[-0.04, -0.27], [0.04, -0.27], [0.05, -0.38], [-0.05, -0.38]], '#f4f0e6', 21);
     const g = hand(0); addFlat(g, [[-0.08, -0.03], [0.08, -0.03], [0.07, -0.2], [-0.07, -0.2]], '#6b6a70', 20); addFlat(g, [[-0.075, -0.03], [0.075, -0.03], [0.075, -0.06], [-0.075, -0.06]], '#f4f0e6', 21); }
+  if (prop === 'pencil') { const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.2, 0.025, 0.012), '#e0b020', 20); }
+  if (prop === 'injector') { const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.32, 0.09, 0.07), '#c84a32', 20); addFlat(h, limb(0, -0.3, 0, -0.5, 0.025, 0.02), '#55535a', 21);
+    addFlat(h, limb(0, 0.06, -0.3, -0.75, 0.035, 0.035), '#2f2b2d', 19); }
+  if (prop === 'trowel') { const h = hand(1); addFlat(h, limb(0, 0.03, 0, -0.12, 0.03, 0.03), '#a07850', 20); addFlat(h, [[-0.07, -0.12], [0.07, -0.12], [0, -0.34]], '#9aa0a6', 21);
+    const g = hand(0); addFlat(g, [[-0.16, 0.0], [0.16, 0.0], [0.16, -0.04], [-0.16, -0.04]], '#7a5a3a', 20); addFlat(g, circle(0, 0.02, 0.1, 0.05, 12, 0, Math.PI), '#d8b07a', 21); }
+  if (prop === 'suitcase') { const g = hand(0); addFlat(g, [[-0.15, -0.04], [0.15, -0.04], [0.15, -0.32], [-0.15, -0.32]], '#7a4f33', 20); addFlat(g, [[-0.05, 0.02], [0.05, 0.02], [0.05, -0.04], [-0.05, -0.04]], '#3a2a22', 21); }
   if (prop === 'basket') { addFlat(flatG, [[-0.24, 1.6], [0.24, 1.6], [0.2, 1.84], [-0.2, 1.84]], '#b08a52', 22); addFlat(flatG, [[-0.2, 1.84], [0.2, 1.84], [0.16, 1.9], [-0.16, 1.9]], '#c9a06a', 23); }
   if (prop === 'jar') { addFlat(flatG, circle(0, 1.78, 0.15, 0.17), '#b8643e', 22); addFlat(flatG, [[-0.06, 1.93], [0.06, 1.93], [0.07, 2.0], [-0.07, 2.0]], '#9c5232', 23); }
   if (prop === 'oars') { for (const i of [0, 1]) { const g = hand(i); addFlat(g, limb(0, 0.1, (i ? 1 : -1) * 0.55, -0.55, 0.03, 0.03), '#a07850', 20); } }
@@ -235,6 +241,9 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     shoulder: (t) => ({aL: -0.15 + S(t * 6 * speed + ph) * 0.2, aR: 2.75, lean: -0.06}),
     headLoad: (t) => ({aL: -2.75, aR: 2.75 + S(t * 5 + ph) * 0.04, head: 0}),
     paint: (t) => { const w = t * 4.5 + ph; return {aL: 0.35, aR: 1.25 + S(w) * 0.28, lean: -0.1, head: -0.1 + S(w) * 0.03}; },
+    draw: (t) => { const w = t * 7 + ph; return {aL: 0.95, aR: 1.05 + S(w) * 0.1 + S(w * 0.37) * 0.08, lean: -0.16, head: -0.28}; },
+    inject: (t) => ({aL: 1.3, aR: 1.5 + S(t * 9 + ph) * 0.025, lean: -0.1, head: -0.1}),
+    trowel: (t) => { const w = t * 3.2 + ph; return {aL: 0.9, aR: 1.05 + S(w) * 0.25, lean: -0.24, head: -0.25, bob: -0.04}; },
     barrow: (t) => ({aL: 0.55, aR: 0.6, lean: -0.18}),
     explain: (t) => { const w = t * 1.9 + ph; return {aL: 0.6, aR: 1.3 + S(w) * 0.35, head: S(w * 0.5) * 0.08}; },
     holdHat: (t) => ({aL: -0.1 + S(t * 3 + ph) * 0.1, aR: 2.9 + S(t * 7 + ph) * 0.05, lean: -0.12 + S(t * 4 + ph) * 0.04}),
