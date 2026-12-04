@@ -386,18 +386,41 @@ export function buildWorld() {
 const V = (a) => new THREE.Vector3(...a);
 // Continuous camera. Each location opens by zooming OUT of a surface and ends by zooming IN to a matching one.
 // Both halves of a hand-off use the same exponential zoom (constant apparent zoom rate), so speed is equal on both sides.
-export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.3, A: 0.35, P: 4};
-// eased log-zoom: f(s) = A*s + (1-A)*s^P  (s=0 far, s=1 at the surface) -> gentle start, very fast at the surface,
-// so the plain surface fills the frame only ~0.25 s on each side of a hand-off. Mirror curve on the other side.
-ZOOM.f = (s) => ZOOM.A * s + (1 - ZOOM.A) * Math.pow(s, ZOOM.P);
-ZOOM.dist = (s) => ZOOM.D0 * Math.pow(ZOOM.NEAR / ZOOM.D0, ZOOM.f(Math.min(1, Math.max(0, s))));
-ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) * ZOOM.A / ZOOM.DUR; // relative speed at the far end
+// Dive = the whole approach from a held framing into the object's surface (and, mirrored, out of the next one).
+// It runs in log-distance to the anchor, so the apparent zoom only ever ACCELERATES - never slows or stops -
+// and reaches the same rate R at the surface on both sides of every hand-off.
+// profile h(x) = (1-w) x^2 + w x^P : starts at rest (from the hold), ends at rate R.
+export const ZOOM = {NEAR: 0.09, D0: 0.85, R: 9, P: 10};
+function diveTable(pc, lc, u0, u1, a) {
+  const rows = [];
+  for (let k = 0; k <= 80; k++) {
+    const u = u0 + (u1 - u0) * k / 80; const p = pc.getPoint(u);
+    rows.push({p, l: lc.getPoint(u), ld: Math.log(Math.max(p.distanceTo(a.pt), ZOOM.D0))});
+  }
+  for (let k = 1; k <= 30; k++) {             // straight in along the surface normal, D0 -> NEAR
+    const d = ZOOM.D0 * Math.pow(ZOOM.NEAR / ZOOM.D0, k / 30);
+    rows.push({p: a.pt.clone().addScaledVector(a.n, d), l: a.pt.clone(), ld: Math.log(d)});
+  }
+  for (let k = 1; k < rows.length; k++) rows[k].ld = Math.min(rows[k].ld, rows[k - 1].ld - 1e-5); // monotone
+  return rows;
+}
+// x: 0 = at the hold (rest), 1 = at the surface; T: duration of the dive
+export function diveAt(D, x, T) {
+  const L0 = D.rows[0].ld, L1 = D.rows[D.rows.length - 1].ld, span = L0 - L1;
+  const k = ZOOM.R * T / span, w = Math.min(1, Math.max(0, (k - 2) / (ZOOM.P - 2)));
+  const h = (1 - w) * x * x + w * Math.pow(x, ZOOM.P);
+  const target = L0 - span * h, R = D.rows;
+  let lo = 0, hi = R.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R[m].ld > target) lo = m; else hi = m; }
+  const f = (R[lo].ld - target) / Math.max(1e-9, R[lo].ld - R[hi].ld);
+  return {p: R[lo].p.clone().lerp(R[hi].p, f), l: R[lo].l.clone().lerp(R[hi].l, f)};
+}
 const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
 // Each location: zoom OUT of the surface -> settle -> HOLD still on the scene -> (same location: calm move -> hold)
 // -> only when the next scene is in another location: move to the object and zoom IN.
 // key: camera arrives at t and stays still for h seconds.
 export function shotPlan(A) {
-  const T = SHOT_T, D = ZOOM.DUR, D0 = ZOOM.D0;
+  const T = SHOT_T, D = 0, D0 = ZOOM.D0;
   const shots = [
     {loc: 0, outA: A.sign0, keys: [
       {t: T[0], h: 0.7, ...at(A.crate, 1.25, 0.15)},
@@ -418,15 +441,13 @@ export function shotPlan(A) {
   ];
   return shots.map((s) => {
     const P = s.keys.map((k) => V(k.p)), n = P.length;
-    // where a move meets a zoom, its speed equals the zoom's far-end speed (K * D0 m/s); elsewhere it starts/ends at rest
-    const vz = ZOOM.K * D0;
-    const seg = (i) => P[i].distanceTo(P[i + 1]) / (s.keys[i + 1].t - (s.keys[i].t + (s.keys[i].h || 0)));
-    return {...s,
-      v0: s.inA ? vz / seg(0) : 0, v1: s.outA ? vz / seg(n - 2) : 0,
-      pc: new THREE.CatmullRomCurve3(P, false, 'centripetal'),
-      lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
-      R: s.keys.map((k) => k.r || 0),
-      T: s.keys.map((k) => k.t), H: s.keys.map((k) => k.h || 0)};
+    const pc = new THREE.CatmullRomCurve3(P, false, 'centripetal');
+    const lc = new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal');
+    const T = s.keys.map((k) => k.t), H = s.keys.map((k) => k.h || 0);
+    const out = {...s, v0: 0, v1: 0, pc, lc, R: s.keys.map((k) => k.r || 0), T, H};
+    if (s.inA) out.diveIn = {rows: diveTable(pc, lc, 1 / (n - 1), 0, s.inA)};          // from first hold back to the surface
+    if (s.outA) out.diveOut = {rows: diveTable(pc, lc, (n - 2) / (n - 1), 1, s.outA)}; // from last hold into the surface
+    return out;
   });
 }
 

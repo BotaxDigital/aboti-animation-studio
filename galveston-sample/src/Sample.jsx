@@ -8,7 +8,7 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {buildWorld, shotPlan, shotAt, pathU, LOOK, LOC, SHOT_T, ZOOM} from './world.js';
+import {buildWorld, shotPlan, shotAt, pathU, diveAt, LOOK, LOC, SHOT_T} from './world.js';
 import {lineMats} from './kit.js';
 import {FPS} from './timing.js';
 
@@ -110,12 +110,12 @@ function Scene({t}) {
     const si = shotAt(t); const s = plan[si];
     let p, l, roll = 0;
     const t0 = SHOT_T[si], t1 = SHOT_T[si + 1];
-    if (s.inA && t < t0 + ZOOM.DUR) {          // zoom OUT of the opening surface
-      const d = ZOOM.dist(1 - (t - t0) / ZOOM.DUR);
-      p = s.inA.pt.clone().addScaledVector(s.inA.n, d); l = s.inA.pt.clone();
-    } else if (s.outA && t > t1 - ZOOM.DUR) {  // zoom IN to the closing surface (same rate)
-      const d = ZOOM.dist(1 - (t1 - t) / ZOOM.DUR);
-      p = s.outA.pt.clone().addScaledVector(s.outA.n, d); l = s.outA.pt.clone();
+    const n = s.T.length;
+    if (s.diveIn && t < s.T[1]) {               // out of the opening surface, decelerating to rest at the first hold
+      const q = diveAt(s.diveIn, 1 - (t - t0) / (s.T[1] - t0), s.T[1] - t0); p = q.p; l = q.l; roll = s.R[1] * (t - t0) / (s.T[1] - t0);
+    } else if (s.diveOut && t > s.T[n - 2] + s.H[n - 2]) { // from the last hold straight into the surface, always accelerating
+      const a = s.T[n - 2] + s.H[n - 2];
+      const q = diveAt(s.diveOut, (t - a) / (t1 - a), t1 - a); p = q.p; l = q.l; roll = s.R[n - 2] * (1 - (t - a) / (t1 - a));
     } else {
       const u = pathU(s, t);
       p = s.pc.getPoint(u); l = s.lc.getPoint(u);
