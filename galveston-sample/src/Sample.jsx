@@ -58,7 +58,7 @@ const Finish = {
       gl_FragColor = col; }`,
 };
 
-const TZ = 0.22; // radial zoom blur peaks right at the surface hand-off
+const TZ = 0.15; // radial zoom blur peaks right at the surface hand-off
 
 function Scene({t}) {
   const {gl, camera, size} = useThree();
@@ -111,10 +111,10 @@ function Scene({t}) {
     let p, l, roll = 0;
     const t0 = SHOT_T[si], t1 = SHOT_T[si + 1];
     if (s.inA && t < t0 + ZOOM.DUR) {          // zoom OUT of the opening surface
-      const d = ZOOM.NEAR * Math.exp(ZOOM.K * (t - t0));
+      const d = ZOOM.dist(1 - (t - t0) / ZOOM.DUR);
       p = s.inA.pt.clone().addScaledVector(s.inA.n, d); l = s.inA.pt.clone();
     } else if (s.outA && t > t1 - ZOOM.DUR) {  // zoom IN to the closing surface (same rate)
-      const d = ZOOM.NEAR * Math.exp(ZOOM.K * (t1 - t));
+      const d = ZOOM.dist(1 - (t1 - t) / ZOOM.DUR);
       p = s.outA.pt.clone().addScaledVector(s.outA.n, d); l = s.outA.pt.clone();
     } else {
       const u = warpV(s.T, t, s.v0, s.v1);
@@ -123,7 +123,7 @@ function Scene({t}) {
       roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
     }
     const fov = 80; let zoom = 0;
-    for (const c of SHOT_T.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.6 * (1 - d / TZ)); }
+    for (const c of SHOT_T.slice(1, -1)) { const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.8 * (1 - d / TZ)); }
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
     camera.fov = fov; camera.near = 0.03; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look

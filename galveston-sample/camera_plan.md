@@ -1,9 +1,11 @@
-# Camera plan — Galveston sample v5 (one continuous camera, FOV 80° vertical, 9:16)
+# Camera plan — Galveston sample v6 (one continuous camera, FOV 80° vertical, 9:16)
 
 No cuts, 3 zoom hand-offs. Each hand-off: the camera zooms IN to a surface for 1.5 s and the next location
-zooms OUT of a matching surface for 1.5 s, both with the same exponential zoom (distance 0.85 m <-> 0.09 m,
-constant apparent zoom rate ~1.5/s), so the speed is identical on both sides. Path speed is matched to the
-zoom speed where they meet. Radial blur is mild (max 0.6) for ±0.22 s. Faces are masked from all blur.
+zooms OUT of a matching surface for 1.5 s (distance 0.85 m <-> 0.09 m). v6: the zoom is eased in log-distance,
+f(s) = 0.35 s + 0.65 s^4, so it starts gently and ACCELERATES hard at the surface; the plain surface fills the
+frame only ~0.3 s per side, then the next scene opens just as fast and slows down (mirror curve = equal speed
+on both sides). Path speed is matched to the zoom's gentle far-end speed. Radial blur: max 0.8 for ±0.15 s.
+Faces are masked from all blur.
 
 | Location | Time | Opens on (zoom out) | Middle | Ends into (zoom in) | Why this object |
 |---|---|---|---|---|---|

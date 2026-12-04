@@ -386,8 +386,12 @@ export function buildWorld() {
 const V = (a) => new THREE.Vector3(...a);
 // Continuous camera. Each location opens by zooming OUT of a surface and ends by zooming IN to a matching one.
 // Both halves of a hand-off use the same exponential zoom (constant apparent zoom rate), so speed is equal on both sides.
-export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.5}; // slower: ~1.5x zoom per second
-ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) / ZOOM.DUR;
+export const ZOOM = {NEAR: 0.09, D0: 0.85, DUR: 1.5, A: 0.35, P: 4};
+// eased log-zoom: f(s) = A*s + (1-A)*s^P  (s=0 far, s=1 at the surface) -> gentle start, very fast at the surface,
+// so the plain surface fills the frame only ~0.2 s on each side of a hand-off.
+ZOOM.f = (s) => ZOOM.A * s + (1 - ZOOM.A) * Math.pow(s, ZOOM.P);
+ZOOM.dist = (s) => ZOOM.D0 * Math.pow(ZOOM.NEAR / ZOOM.D0, ZOOM.f(Math.min(1, Math.max(0, s))));
+ZOOM.K = Math.log(ZOOM.D0 / ZOOM.NEAR) * ZOOM.A / ZOOM.DUR; // relative speed at the far end
 const at = (a, d, up = 0) => ({p: a.pt.clone().addScaledVector(a.n, d).add(new THREE.Vector3(0, up, 0)).toArray(), l: a.pt.toArray()});
 export function shotPlan(A) {
   const T = SHOT_T, D = ZOOM.DUR, D0 = ZOOM.D0;
