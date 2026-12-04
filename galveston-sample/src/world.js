@@ -5,6 +5,7 @@ import {
   signBoard, banner, plankWalk, farHouse, ground, waterMat, skyDome, cloud, textTex, rng, facade, drawBrick,
 } from './kit.js';
 import {makeCharacter} from './char.js';
+import {wagon, sack, picketFence, telegraphLine, wheelbarrow, ladder, bucket, shovel, grass, puddle, stones, ruts} from './props.js';
 import {CUTS, wordTime, ramp, ease} from './timing.js';
 
 export const LOC = [0, 40, 80, 120, 160];
@@ -146,7 +147,7 @@ export function buildWorld() {
       h.set(1.5 * k, k * 9);
     }));
     const worker = makeCharacter({hat: 'cap', jacket: '#6c5a8a', jacket2: '#54456e', seed: 21, hatColor: '#4a3c3a', armPose: 0.6});
-    worker.root.position.set(X - 2.2, 0, 1.25); root.add(worker.root); chars.push(worker);
+    worker.root.position.set(X - 1.0, 0, 1.5); root.add(worker.root); chars.push(worker);
     const worker2 = makeCharacter({hat: 'bowler', jacket: '#3e5c7a', jacket2: '#2f4760', seed: 22, armPose: 0.4});
     worker2.root.position.set(X + 0.45, 0, 2.1); root.add(worker2.root); chars.push(worker2);
     // the number sign swings up on its number word
@@ -275,6 +276,68 @@ export function buildWorld() {
     for (let i = 0; i < 4; i++) { const c = cloud(rc); c.position.set(X - 30 + i * 22, 26 + rc() * 8, -80); root.add(c); }
   }
 
+  // ===== realism pass: street props per location =====
+  const add = (o, p, ry = 0, rz = 0, rx = 0) => { o.position.set(...p); o.rotation.set(rx, ry, rz); root.add(o); return o; };
+  { // L0 flood
+    const X = LOC[0];
+    add(telegraphLine([[X - 14, -7, 0.05], [X - 4, -7.5, 0.16], [X + 6, -8, -0.1], [X + 16, -8, 0.02]], 7.5), [0, -0.4, 0]);
+    add(wagon(1, false), [X - 4.2, -0.35, 1.0], 0.6, 0.22, 0.12);
+    for (let i = 0; i < 5; i++) add(sack(40 + i), [X - 2 + i * 1.7, 0.02, 1.5 + (i % 2) * 2.2], i, 1.4, 0.3);
+    add(barrel(54), [X + 3.2, 0.1, 3.8], 0.4, 0, 1.5);
+    add(M(B(0.9, 2.0, 0.08), MAT.woodDark, [0, 0, 0]), [X + 5.5, 0.36, 0.6], 0.5, 0, -Math.PI / 2 + 0.05); // floating door
+    add(stones(61, X + 1, -1, 8, 3), [0, 0.28, 0]);
+  }
+  { // L1 street
+    const X = LOC[1];
+    add(ruts(X - 20, X + 20, 4.4, 1), [0, 0, 0]);
+    add(wagon(2), [X + 4.4, 0, 3.8], -0.35);
+    for (const [x, z, s2] of [[X - 1.4, 4.6, 0.8], [X + 1.8, 6.2, 1.1], [X - 4.6, 6.8, 0.9]]) root.add(puddle(70 + x, x, z, s2, '#a9c3cc'));
+    add(telegraphLine([[X - 18, -8], [X - 6, -8.5], [X + 6, -8], [X + 18, -8.5]], 8.5), [0, 0, 0]);
+    for (let i = 0; i < 3; i++) add(sack(80 + i), [X + 2.0 + i * 0.45, 0.22, 0.15 + (i % 2) * 0.2]);
+    add(bucket(1), [X - 1.7, 0.22, 1.0]);
+    root.add(grass(91, X - 3, 1.6, 6, 1.6)); root.add(grass(92, X + 4.5, 1.7, 6, 1.6));
+    add(stones(93, X, 3.2, 14, 5), [0, 0, 0]);
+  }
+  { // L2 jacked street
+    const X = LOC[2];
+    add(ruts(X - 20, X + 20, 5.2, 2), [0, 0, 0]);
+    add(wagon(3, false), [X + 7.4, 0, 3.0], -0.5);
+    for (let i = 0; i < 5; i++) add(M(B(2.2, 0.16, 0.2), MAT.timber, [0, 0, 0]), [X + 7.4 + (i % 3) * 0.05, 1.03 + Math.floor(i / 3) * 0.17, 3.0 + (i % 3) * 0.24 - 0.24], -0.5);
+    add(ladder(4.2), [X + 5.4, 0, -0.35], 0, 0, -0.18);
+    add(wheelbarrow(1, null), [X + 3.4, 0, 3.7], 2.6);
+    add(bucket(2), [X - 2.9, 0, 0.9]); add(bucket(3), [X + 1.1, 0, 1.0]);
+    add(shovel(), [X - 1.2, 0.02, 0.7], 0.2, 0.18);
+    for (const [x, z, s2] of [[X + 4.6, 7.4, 0.6]]) root.add(puddle(110 + x, x, z, s2, '#a3bfca'));
+    add(telegraphLine([[X - 18, -9], [X - 6, -9.5], [X + 6, -9], [X + 18, -9.5]], 8.8), [0, 0, 0]);
+    root.add(grass(111, X - 6.5, 2, 6, 1.6)); root.add(grass(112, X + 6, 1.2, 5, 1.4));
+    add(stones(113, X, 4, 16, 6), [0, 0, 0]);
+  }
+  { // L3 church
+    const X = LOC[3];
+    for (let i = 0; i < 6; i++) add(sack(130 + i), [X - 5.4 + (i % 3) * 0.5, Math.floor(i / 3) * 0.45, 3.3 + (i % 2) * 0.2]);
+    for (let i = 0; i < 8; i++) add(M(B(1.6, 0.15, 0.2), MAT.timber, [0, 0, 0]), [X + 6.6, 0.075 + Math.floor(i / 4) * 0.15, 2.2 + (i % 4) * 0.25], 0.1);
+    add(bucket(4), [X - 1.2, 0, 1.4]); add(bucket(5), [X + 1.0, 0, 1.6]);
+    add(ladder(6), [X - 6.0, 0, -0.6], 0, 0, 0.12);
+    add(wagon(4), [X - 9.5, 0, 4.0], 0.5);
+    add(ruts(X - 20, X + 20, 6.0, 3), [0, 0, 0]);
+    for (const [x, z, s2] of [[X - 6.6, 8.6, 0.8]]) root.add(puddle(140 + x, x, z, s2, '#a3bfca'));
+    add(telegraphLine([[X - 20, -10], [X - 8, -10], [X + 8, -10.5], [X + 20, -10]], 9), [0, 0, 0]);
+    root.add(grass(141, X - 8, 1.5, 7, 2)); root.add(grass(142, X + 8.5, 1.0, 7, 2));
+    add(stones(143, X, 5, 18, 7), [0, 0, 0]);
+  }
+  { // L4 sand fill
+    const X = LOC[4];
+    add(wheelbarrow(2), [X - 3.4, 0, 5.2], 0.7);
+    add(shovel(), [X - 2.5, 0.02, 5.6], 0, -0.2);
+    add(picketFence(7, 3), [X - 8, 0, 4.6], 0.04);
+    add(bucket(6), [X + 3.4, 0, 5.0]);
+    add(telegraphLine([[X - 18, -9.5], [X - 6, -10], [X + 6, -9.5], [X + 18, -10]], 9), [0, 0, 0]);
+    root.add(grass(161, X + 6, 5.6, 6, 1.6)); root.add(grass(162, X - 6, 6.2, 6, 1.6));
+    add(stones(163, X, 6.4, 14, 5), [0, 0, 0]);
+    const wk = makeCharacter({hat: 'cap', jacket: '#7a4a3e', jacket2: '#5e3830', seed: 42, hatColor: '#4a3c3a', armPose: 0.5});
+    wk.root.position.set(X + 2.9, 1.85, 0.7); root.add(wk.root); chars.push(wk);
+  }
+
   return {scene, root, sky, key, hemi, anim, chars};
 }
 
@@ -282,29 +345,32 @@ export function buildWorld() {
 const V = (a) => new THREE.Vector3(...a);
 export function shotPlan() {
   const c = CUTS;
+  // keys reach past the cuts so the camera is still moving into the zoom transition (r = roll in radians)
   return [
     {loc: 0, keys: [
-      {t: c[0] - 0.01, p: [-2.6, 8.6, 16.5], l: [0.2, 1.0, -0.5]},
-      {t: wordTime(0, 'Galveston'), p: [1.2, 3.4, 10.4], l: [1.7, 1.5, -0.6]},
-      {t: c[1] + 0.2, p: [2.0, 2.4, 8.0], l: [2.1, 1.45, -0.2]}]},
+      {t: c[0], p: [-9, 15, 21], l: [-0.5, 0.2, -3], r: 0.1},
+      {t: wordTime(0, 'badai'), p: [-3.6, 6.4, 12.5], l: [0.6, 0.9, -1.5], r: 0.05},
+      {t: wordTime(0, 'Galveston'), p: [0.9, 1.9, 6.6], l: [2.1, 1.0, 0.3], r: 0.0},
+      {t: c[1] + 0.6, p: [1.9, 1.45, 4.6], l: [2.3, 1.05, 0.4], r: -0.02}]},
     {loc: 1, keys: [
-      {t: c[1] - 0.2, p: [38.3, 1.65, 4.3], l: [39.5, 1.85, 0]},
-      {t: c[2] + 0.2, p: [40.75, 1.5, 3.55], l: [40.2, 1.95, 0]}]},
+      {t: c[1] - 0.5, p: [37.3, 0.75, 3.9], l: [39.4, 1.85, 0.4], r: -0.05},
+      {t: c[2] + 0.6, p: [41.9, 0.85, 3.0], l: [40.1, 1.9, 0.4], r: 0.04}]},
     {loc: 2, keys: [
-      {t: c[2] - 0.2, p: [78.4, 3.0, 11.6], l: [79.6, 2.9, -0.5]},
-      {t: wordTime(2, 'dua'), p: [80.3, 2.1, 8.9], l: [80.9, 2.3, 0.2]},
-      {t: c[3] + 0.2, p: [81.2, 1.75, 7.0], l: [81.6, 2.0, 1.2]}]},
+      {t: c[2] - 0.5, p: [76.2, 1.05, 4.9], l: [77.4, 0.95, 0.2], r: 0.03},
+      {t: wordTime(2, 'dua'), p: [79.6, 3.6, 11.2], l: [80.6, 2.4, 0], r: -0.03},
+      {t: c[3] + 0.6, p: [81.3, 1.65, 6.1], l: [81.6, 1.55, 2.0], r: 0.02}]},
     {loc: 3, keys: [
-      {t: c[3] - 0.2, p: [118.6, 1.35, 9.6], l: [119.6, 1.5, 0]},
-      {t: wordTime(3, 'tiga'), p: [121.6, 1.9, 8.6], l: [123.0, 1.7, 1.8]},
-      {t: c[4] + 0.2, p: [120.6, 3.4, 17.5], l: [120.1, 7.6, -1]}]},
+      {t: c[3] - 0.5, p: [116.6, 0.9, 4.4], l: [117.5, 0.9, 1.0], r: 0.03},
+      {t: wordTime(3, 'tiga'), p: [122.3, 1.45, 7.6], l: [123.7, 1.2, 3.0], r: 0.0},
+      {t: c[4] + 0.6, p: [120.7, 3.4, 18.8], l: [120.2, 8.6, -1], r: -0.03}]},
     {loc: 4, keys: [
-      {t: c[4] - 0.2, p: [155.8, 2.4, 10.0], l: [157.4, 2.6, 0]},
-      {t: wordTime(4, 'pasir'), p: [159.0, 2.5, 9.3], l: [159.6, 2.6, 0.6]},
-      {t: c[5], p: [159.9, 2.6, 8.9], l: [160.1, 2.6, 0.8]}]},
+      {t: c[4] - 0.5, p: [165.5, 7.6, 13.5], l: [160.2, 1.8, 1.5], r: 0.06},
+      {t: wordTime(4, 'pasir'), p: [161.0, 3.3, 10.2], l: [160.2, 2.4, 2.8], r: 0.0},
+      {t: c[5], p: [159.9, 2.6, 8.9], l: [160.1, 2.7, 2.8], r: 0.0}]},
   ].map((s) => ({...s,
     pc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.p)), false, 'centripetal'),
     lc: new THREE.CatmullRomCurve3(s.keys.map((k) => V(k.l)), false, 'centripetal'),
+    R: s.keys.map((k) => k.r || 0),
     T: s.keys.map((k) => k.t)}));
 }
 

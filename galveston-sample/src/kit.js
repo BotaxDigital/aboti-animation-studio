@@ -17,20 +17,27 @@ export function rng(seed) {
 
 // ---------- materials ----------
 const GRAD = (() => {
-  const d = new Uint8Array([95, 175, 255, 255]);
+  const d = new Uint8Array([125, 200, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.needsUpdate = true;
   return t;
 })();
 
-export function paintTex(color, {seed = 1, w = 256, h = 256, wear = 1, rep = [1, 1], draw} = {}) {
+export function paintTex(color, {seed = 1, w = 512, h = 512, wear = 1, rep = [1, 1], draw} = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
   g.fillStyle = color; g.fillRect(0, 0, w, h);
   if (draw) draw(g, w, h, rng(seed + 7));
   const r = rng(seed);
+  // fine paint grain + soft tonal mottling (reads as real material, still flat-painted)
+  for (let i = 0; i < 18; i++) {
+    const gr = g.createRadialGradient(r() * w, r() * h, 0, r() * w, r() * h, w * (0.15 + r() * 0.3));
+    const dk = r() > 0.5; gr.addColorStop(0, dk ? 'rgba(40,25,20,0.06)' : 'rgba(255,250,235,0.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+  for (let i = 0; i < 1600 * wear; i++) { g.fillStyle = r() > 0.5 ? 'rgba(30,20,15,0.07)' : 'rgba(255,255,240,0.06)'; g.fillRect(r() * w, r() * h, 1.5, 1.5); }
   for (let i = 0; i < 9 * wear; i++) { // stains
     g.fillStyle = `rgba(70,40,30,${0.04 + r() * 0.07})`;
     g.beginPath(); g.ellipse(r() * w, r() * h, 6 + r() * w * 0.15, 5 + r() * h * 0.12, r() * 3, 0, 7); g.fill();
@@ -63,11 +70,38 @@ export const painted = (color, seed, rep = [1, 1], draw, wear = 1) =>
   toon(color, {map: paintTex(color, {seed, rep, draw, wear})});
 
 // common texture painters
-export const drawSiding = (g, w, h) => {
+export const drawSiding = (g, w, h, r) => {
   for (let y = 0; y < h; y += 26) {
-    g.fillStyle = 'rgba(53,31,34,0.22)'; g.fillRect(0, y, w, 3);
-    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, y + 3, w, 4);
+    // each board a slightly different tone, with butt joints
+    let x = -r() * 200;
+    while (x < w) { const L = 140 + r() * 220; g.fillStyle = `rgba(${r() > 0.5 ? '255,250,235' : '40,25,20'},${0.03 + r() * 0.06})`; g.fillRect(x, y, L, 26); g.fillStyle = 'rgba(53,31,34,0.18)'; g.fillRect(x + L - 1, y, 2, 26); x += L; }
+    g.fillStyle = 'rgba(53,31,34,0.28)'; g.fillRect(0, y, w, 3);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(0, y + 3, w, 3);
+    g.fillStyle = 'rgba(40,25,20,0.10)'; g.fillRect(0, y + 18, w, 8); // shadow under the lap
   }
+  for (let i = 0; i < 6; i++) { const x = r() * w; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(60,45,35,0)'); gr.addColorStop(1, 'rgba(60,45,35,0.12)'); g.fillStyle = gr; g.fillRect(x, h * 0.3, 6 + r() * 14, h); } // drip streaks
+};
+export const drawShingles = (g, w, h, r) => {
+  for (let row = 0, y = 0; y < h; row++, y += 22) {
+    for (let x = (row % 2) * -16; x < w; x += 32) {
+      g.fillStyle = `rgba(${r() > 0.5 ? '255,240,230' : '20,10,12'},${0.04 + r() * 0.1})`; g.fillRect(x + 1, y, 30, 21);
+      g.fillStyle = 'rgba(20,12,14,0.35)'; g.fillRect(x, y, 2, 22);
+    }
+    g.fillStyle = 'rgba(20,12,14,0.45)'; g.fillRect(0, y + 19, w, 3);
+  }
+};
+export const drawRoad = (g, w, h, r) => {
+  for (let i = 0; i < 260; i++) { // large tonal patches
+    g.fillStyle = `rgba(${r() > 0.5 ? '60,42,28' : '170,140,105'},${0.05 + r() * 0.08})`;
+    g.beginPath(); g.ellipse(r() * w, r() * h, 10 + r() * 90, 6 + r() * 50, r() * 3, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 2500; i++) { // pebbles and grit
+    const x = r() * w, y = r() * h, s = 1 + r() * 3.5;
+    g.fillStyle = `rgba(${r() > 0.4 ? '70,55,45' : '215,200,175'},${0.35 + r() * 0.4})`;
+    g.beginPath(); g.ellipse(x, y, s, s * 0.7, r() * 3, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(55,38,26,0.25)'; g.lineWidth = 1.5;
+  for (let i = 0; i < 40; i++) { let x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); } // cracks
 };
 export const drawBrick = (g, w, h, r) => {
   const bh = 22, bw = 52;
@@ -159,19 +193,17 @@ export const C = (rt, rb, h, n = 16) => new THREE.CylinderGeometry(rt, rb, h, n)
 // ---------- shared materials ----------
 export const MAT = {};
 export function initMats() {
-  MAT.wood = painted('#a8774f', 11, [1, 1], drawWood);
+  MAT.wood = painted('#9c7452', 11, [1, 1], drawWood);
   MAT.woodDark = painted('#7a5236', 12, [1, 1], drawWood);
-  MAT.timber = painted('#b98a5a', 13, [1, 1], drawWood);
+  MAT.timber = painted('#a88358', 13, [1, 1], drawWood);
   MAT.iron = painted('#4d4a52', 14, [1, 1], null, 0.6);
   MAT.brick = painted('#a4553f', 15, [0.5, 0.5], drawBrick);
   MAT.stone = painted('#cdbfa6', 16, [0.4, 0.4], drawBrick, 1.4);
-  MAT.mud = painted('#8a6a48', 17, [0.08, 0.08], (g, w, h, r) => {
-    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,40,25,${0.08 + r() * 0.1})`; g.beginPath(); g.ellipse(r() * w, r() * h, 10 + r() * 30, 3 + r() * 6, 0, 0, 7); g.fill(); }
-  }, 2);
+  MAT.mud = toon('#fff', {map: paintTex('#8f7658', {seed: 17, w: 1024, h: 1024, rep: [0.11, 0.11], draw: drawRoad, wear: 1.5})});
   MAT.sand = painted('#e2c48c', 18, [0.15, 0.15], (g, w, h, r) => {
     for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(150,110,60,${0.15 + r() * 0.2})`; g.fillRect(r() * w, r() * h, 2, 2); }
   }, 0.6);
-  MAT.roof = painted('#5b4a4e', 19, [0.5, 0.5], (g, w, h) => { for (let y = 0; y < h; y += 20) { g.fillStyle = 'rgba(30,20,22,0.3)'; g.fillRect(0, y, w, 3); } });
+  MAT.roof = painted('#5e4f50', 19, [0.6, 0.6], drawShingles);
   MAT.cream = painted('#efe3c8', 20, [0.5, 0.5]);
   MAT.interior = new THREE.MeshBasicMaterial({map: paintTex('#5b3b30', {seed: 21, draw: (g, w, h) => {
     const gr = g.createRadialGradient(w * 0.6, h * 0.4, 5, w * 0.6, h * 0.4, w * 0.6);
@@ -285,12 +317,28 @@ export function house({w = 3.4, h = 5.2, gable = 1.6, color = '#c9b48a', seed = 
   const g = facade({w, h, gable, mat, body, seed, cornice: false,
     windows: [{x: -w * 0.25, y: 1.0, w: ww, h: wh}, {x: -w * 0.25, y: 3.3, w: ww, h: wh}, {x: w * 0.25, y: 3.3, w: ww, h: wh}, {x: 0, y: h + 0.2, w: 0.5, h: 0.6, round: true, noSill: true}],
     door: {x: w * 0.22, w: 0.95, h: 2.15}});
-  // porch roof (awning) over the door
-  g.add(M(B(1.6, 0.1, 1.0), MAT.roof, [w * 0.22, 2.55, 0.45], [0.22, 0, 0]));
-  for (const sx of [-0.65, 0.65]) g.add(M(C(0.05, 0.05, 2.45, 8), MAT.trim, [w * 0.22 + sx, 1.23, 0.88]));
-  // corner boards & eave trim
+  const r = rng(seed * 13);
+  const SH = ['#3f5b4c', '#2f4a5e', '#5a3a34', '#43514a'][seed % 4];
+  const shutMat = painted(SH, seed + 500, [1, 1], (gg, w2, h2) => { for (let y = 8; y < h2; y += 22) { gg.fillStyle = 'rgba(15,10,10,0.35)'; gg.fillRect(20, y, w2 - 40, 6); gg.fillStyle = 'rgba(255,255,255,0.08)'; gg.fillRect(20, y + 6, w2 - 40, 3); } gg.strokeStyle = 'rgba(15,10,10,0.4)'; gg.lineWidth = 10; gg.strokeRect(6, 6, w2 - 12, h2 - 12); });
+  const curt = painted(['#efe6d2', '#e8d7c0', '#f2e9dc'][seed % 3], seed + 600, [1, 1], (gg, w2, h2) => { for (let x = 0; x < w2; x += 28) { const gr = gg.createLinearGradient(x, 0, x + 28, 0); gr.addColorStop(0, 'rgba(90,70,60,0.18)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.1)'); gr.addColorStop(1, 'rgba(90,70,60,0.18)'); gg.fillStyle = gr; gg.fillRect(x, 0, 28, h2); } }, 0.3);
+  for (const [wx, wy] of [[-w * 0.25, 1.0], [-w * 0.25, 3.3], [w * 0.25, 3.3]]) {
+    for (const sx of [-1, 1]) g.add(M(B(0.36, wh + 0.05, 0.05), shutMat, [wx + sx * (ww / 2 + 0.22), wy + wh / 2, 0.03], [0, sx * (0.06 + r() * 0.1), 0], {hull: 0.012, lw: 2}));
+    // half-drawn curtains inside
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(ww * (0.3 + r() * 0.15), wh * 0.95), curt); c.position.set(wx + sx * ww * 0.3, wy + wh / 2, -0.3); g.add(c); }
+  }
+  // porch roof (awning) over the door, posts, rail with balusters, steps
+  g.add(M(B(1.7, 0.1, 1.15), MAT.roof, [w * 0.22, 2.58, 0.5], [0.22, 0, 0]));
+  for (const sx of [-0.72, 0.72]) g.add(M(C(0.055, 0.055, 2.5, 8), MAT.trim, [w * 0.22 + sx, 1.25, 1.0]));
+  g.add(M(B(1.7, 0.12, 1.2), MAT.wood, [w * 0.22, 0.06, 0.55], [0, 0, 0], {hull: 0.015, lw: 2}));
+  g.add(M(B(0.08, 0.06, 1.0), MAT.trim, [w * 0.22 - 0.72, 0.9, 0.5], [0, 0, 0], {hull: 0.01, lw: 1.6}));
+  for (let k = 0; k < 6; k++) g.add(M(B(0.035, 0.75, 0.035), MAT.trim, [w * 0.22 - 0.72, 0.5, 0.1 + k * 0.16], [0, 0, 0], {hull: 0, lw: 1.4}));
+  // foundation skirt (lattice) and corner boards
+  const lat = painted('#e9dfc9', seed + 700, [1, 1], (gg, w2, h2) => { gg.strokeStyle = 'rgba(70,50,40,0.75)'; gg.lineWidth = 7; for (let x = -h2; x < w2; x += 36) { gg.beginPath(); gg.moveTo(x, 0); gg.lineTo(x + h2, h2); gg.stroke(); gg.beginPath(); gg.moveTo(x + h2, 0); gg.lineTo(x, h2); gg.stroke(); } }, 0.4);
+  g.add(M(B(w * 0.45, 0.34, 0.04), lat, [-w * 0.22, 0.17, 0.02], [0, 0, 0], {hull: 0, lw: 1.6}));
   for (const sx of [-1, 1]) g.add(M(B(0.12, h, 0.08), MAT.trim, [sx * (w / 2 - 0.06), h / 2, 0.04], [0, 0, 0], {hull: 0, lw: 1.8}));
-  if (chimney) g.add(M(B(0.5, 1.6, 0.5), MAT.brick, [-w * 0.28, h + gable * 0.7, -body * 0.5]));
+  // fascia board + gutter along the eaves
+  g.add(M(B(w + 0.2, 0.14, 0.1), MAT.trim, [0, h - 0.02, 0.06], [0, 0, 0], {hull: 0, lw: 1.8}));
+  if (chimney) { g.add(M(B(0.5, 1.6, 0.5), MAT.brick, [-w * 0.28, h + gable * 0.7, -body * 0.5])); g.add(M(B(0.62, 0.1, 0.62), MAT.stone, [-w * 0.28, h + gable * 0.7 + 0.82, -body * 0.5])); }
   return g;
 }
 
@@ -415,7 +463,8 @@ export function ground(w, d, mat, y = 0) {
 }
 
 export function waterMat() {
-  const t = paintTex('#5f8290', {seed: 41, w: 512, h: 512, wear: 0, draw: (g, w, h, r) => {
+  const t = paintTex('#66796c', {seed: 41, w: 512, h: 512, wear: 0, draw: (g, w, h, r) => {
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '120,95,60' : '60,80,75'},${0.12 + r() * 0.12})`; g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 80, 10 + r() * 40, r() * 3, 0, 7); g.fill(); }
     for (let i = 0; i < 70; i++) {
       const x = r() * w, y = r() * h, l = 20 + r() * 50;
       g.strokeStyle = `rgba(235,245,240,${0.25 + r() * 0.3})`; g.lineWidth = 3;

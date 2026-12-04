@@ -12,14 +12,52 @@ import {buildWorld, shotPlan, shotAt, LOOK, LOC} from './world.js';
 import {lineMats} from './kit.js';
 import {CUTS, FPS, warpU} from './timing.js';
 
-const Vignette = {
-  uniforms: {tDiffuse: {value: null}, amount: {value: 0.32}},
+// Depth of field with a fully sharp zone around the subject (characters stay crisp),
+// blur grows only for things clearly in front of or behind it.
+const DOF_FRAG = `
+#include <common>
+#include <packing>
+varying vec2 vUv;
+uniform sampler2D tColor; uniform sampler2D tDepth;
+uniform float maxblur; uniform float aperture; uniform float nearClip; uniform float farClip; uniform float focus; uniform float aspect;
+float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; return -perspectiveDepthToViewZ(d, nearClip, farClip); }
+float coc(float z){ float k = abs(z - focus) / max(z, 0.05); return clamp((k - 0.3) * aperture, 0.0, maxblur); }
+void main(){
+  float c0 = coc(viewZ(vUv));
+  vec4 col = texture2D(tColor, vUv);
+  if (c0 < 0.0004) { gl_FragColor = col; return; }
+  vec3 acc = col.rgb; float wsum = 1.0;
+  for (int i = 1; i < 40; i++) {
+    float fi = float(i); float r = sqrt(fi / 40.0); float a = fi * 2.39996;
+    vec2 off = vec2(cos(a), sin(a) * aspect) * r * c0;
+    vec2 uv = vUv + off;
+    float cs = coc(viewZ(uv));
+    float w = clamp(cs / max(c0 * r, 1e-4), 0.0, 1.0); // sharp pixels do not bleed into blurred background
+    acc += texture2D(tColor, uv).rgb * w; wsum += w;
+  }
+  gl_FragColor = vec4(acc / wsum, 1.0);
+}`;
+
+// radial zoom blur for the zoom-in transition + vignette + light grade
+const Finish = {
+  uniforms: {tDiffuse: {value: null}, zoom: {value: 0}, amount: {value: 0.34}, aspect: {value: 9 / 16}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = (vUv - 0.5) * vec2(1.0, 1.35);
-      float v = smoothstep(0.85, 0.25, length(d)); c.rgb *= mix(1.0 - amount, 1.0, v);
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.03, 1.0, 0.95), 0.6); gl_FragColor = c; }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float zoom; uniform float amount; varying vec2 vUv;
+    void main(){
+      vec2 c = vec2(0.5, 0.5); vec2 dir = vUv - c;
+      vec4 col = vec4(0.0);
+      if (zoom > 0.001) { for (int i = 0; i < 24; i++) { float s = 1.0 - zoom * 0.22 * float(i) / 23.0; col += texture2D(tDiffuse, c + dir * s); } col /= 24.0; }
+      else col = texture2D(tDiffuse, vUv);
+      vec2 d = dir * vec2(1.0, 1.35);
+      float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
+      float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+      col.rgb = mix(vec3(l), col.rgb, 1.08);                     // a touch more saturation
+      col.rgb = (col.rgb - 0.5) * 1.06 + 0.5;                     // gentle contrast
+      col.rgb *= mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
+      gl_FragColor = col; }`,
 };
+
+const TZ = 0.34; // zoom transition half-length (s)
 
 function Scene({t}) {
   const {gl, camera, size} = useThree();
@@ -28,17 +66,29 @@ function Scene({t}) {
   const tRef = useRef(t); tRef.current = t;
   const post = useMemo(() => {
     gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.18;
     gl.setPixelRatio(1);
     const rt = new THREE.WebGLRenderTarget(size.width, size.height, {type: THREE.HalfFloatType, samples: 4});
     const composer = new EffectComposer(gl, rt);
     composer.addPass(new RenderPass(W.scene, camera));
-    const bokeh = new BokehPass(W.scene, camera, {focus: 8, aperture: 0.004, maxblur: 0.006});
+    const bokeh = new BokehPass(W.scene, camera, {focus: 8, aperture: 0.02, maxblur: 0.008});
+    bokeh.materialBokeh.fragmentShader = DOF_FRAG; bokeh.materialBokeh.needsUpdate = true;
+    bokeh.materialDepth.side = THREE.DoubleSide; // flat 2D characters must write depth from both sides
+    // read a real depth texture (the packed half-float depth of BokehPass gave wrong distances -> blurry subjects)
+    bokeh.renderTargetDepth.dispose();
+    const dtex = new THREE.DepthTexture(size.width, size.height); dtex.type = THREE.UnsignedIntType;
+    bokeh.renderTargetDepth = new THREE.WebGLRenderTarget(size.width, size.height, {depthTexture: dtex, depthBuffer: true});
+    bokeh.uniforms.tDepth.value = dtex;
+    // fat ink lines (instanced) draw garbage quads under the depth override material: hide them for the depth pass
+    const lines = []; W.scene.traverse((o) => { if (o.isLineSegments2) lines.push(o); });
+    const bokehRender = bokeh.render.bind(bokeh);
+    bokeh.render = (...args) => { lines.forEach((o) => { o.visible = false; }); bokehRender(...args); lines.forEach((o) => { o.visible = true; }); };
     composer.addPass(bokeh);
-    composer.addPass(new ShaderPass(Vignette));
+    const fin = new ShaderPass(Finish); composer.addPass(fin);
     composer.addPass(new OutputPass());
     composer.setPixelRatio(1);
     composer.setSize(size.width, size.height);
-    return {composer, bokeh};
+    return {composer, bokeh, fin};
   }, [gl, camera, size.width, size.height]);
 
   useFrame(() => {
@@ -46,8 +96,20 @@ function Scene({t}) {
     const si = shotAt(t); const s = plan[si];
     const u = warpU(s.T, t);
     const p = s.pc.getPoint(u), l = s.lc.getPoint(u);
-    camera.position.copy(p); camera.lookAt(l);
-    camera.fov = 80; camera.near = 0.1; camera.far = 900; camera.updateProjectionMatrix();
+    const seg = u * (s.R.length - 1), i0 = Math.min(Math.floor(seg), s.R.length - 2), f = seg - i0;
+    const roll = s.R[i0] + (s.R[i0 + 1] - s.R[i0]) * (f * f * (3 - 2 * f));
+    // zoom-in transition around each cut: rush toward the subject, next shot starts zoomed and settles
+    let fov = 80, zoom = 0;
+    const cOut = CUTS[si + 1], cIn = CUTS[si];
+    if (si < CUTS.length - 2 && t > cOut - TZ) {
+      const x = (t - (cOut - TZ)) / TZ; const e = x * x * x;
+      p.lerp(l, e * 0.55); fov = 80 - 34 * x * x; zoom = x * x;
+    } else if (si > 0 && t < cIn + TZ) {
+      const y = 1 - (t - cIn) / TZ; const e = y * y * y;
+      p.lerp(l, e * 0.4); fov = 80 - 30 * y * y; zoom = y * y;
+    }
+    camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
+    camera.fov = fov; camera.near = 0.1; camera.far = 600; camera.updateProjectionMatrix();
     // per-location look
     const L = LOOK[si];
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
@@ -59,28 +121,18 @@ function Scene({t}) {
     W.key.target.position.set(cx + 1, 0, 0);
     W.key.position.set(cx + 1 - 12, 18, 12);
     W.key.target.updateMatrixWorld();
-    // animation driven by the frame time
-    for (const f of W.anim) f(t, camera.position);
+    for (const fn of W.anim) fn(t, camera.position);
     for (const c of W.chars) c.update(t, camera.position);
-    // ink line width scales with output height (stills at half scale stay consistent)
     const k = size.height / 1920;
     for (const m of lineMats) { m.resolution.set(size.width, size.height); if (m._base === undefined) m._base = m.linewidth; m.linewidth = m._base * k * 1.15; }
-    // depth of field focused at the look-at distance
-    const u2 = post.bokeh.uniforms;
-    u2.focus.value = p.distanceTo(l);
-    u2.aperture.value = 0.0035 / Math.max(1, p.distanceTo(l) / 6);
-    u2.maxblur.value = 0.007;
+    const U = post.bokeh.uniforms;
+    U.focus.value = p.distanceTo(l);
+    U.aperture.value = 0.022; U.maxblur.value = 0.0075;
+    U.aspect.value = size.width / size.height;
+    post.fin.uniforms.zoom.value = zoom;
     post.composer.render();
   }, 1);
   return null;
-}
-
-const CREAM = '#f3ead6';
-function dipOpacity(t) {
-  let o = 0;
-  for (const c of CUTS.slice(1, -1)) { const d = Math.abs(t - c); if (d < 0.2) o = Math.max(o, 1 - d / 0.2); }
-  if (t > CUTS[CUTS.length - 1] - 0.35) o = Math.max(o, (t - (CUTS[CUTS.length - 1] - 0.35)) / 0.35 * 0.0);
-  return o;
 }
 
 export const Sample = () => {
@@ -88,12 +140,11 @@ export const Sample = () => {
   const {width, height} = useVideoConfig();
   const t = frame / FPS;
   return (
-    <AbsoluteFill style={{backgroundColor: CREAM}}>
-      <ThreeCanvas width={width} height={height} camera={{fov: 80, near: 0.1, far: 900, position: [0, 5, 10]}}
+    <AbsoluteFill style={{backgroundColor: '#f3ead6'}}>
+      <ThreeCanvas width={width} height={height} camera={{fov: 80, near: 0.1, far: 600, position: [0, 5, 10]}}
         gl={{antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'}} dpr={1}>
         <Scene t={t} />
       </ThreeCanvas>
-      <AbsoluteFill style={{backgroundColor: CREAM, opacity: dipOpacity(t)}} />
     </AbsoluteFill>
   );
 };
