@@ -42,7 +42,7 @@ void main(){
 
 // radial zoom blur for the zoom-in transition + vignette + light grade
 const Finish = {
-  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.1}, aspect: {value: 9 / 16}, texel: {value: [1 / 1080, 1 / 1920]}, sharp: {value: 0.8}},
+  uniforms: {tDiffuse: {value: null}, tMask: {value: null}, zoom: {value: 0}, amount: {value: 0.1}, aspect: {value: 9 / 16}, texel: {value: [1 / 1080, 1 / 1920]}, sharp: {value: 1.0}},
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform sampler2D tMask; uniform float zoom; uniform float amount; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
     void main(){
@@ -57,9 +57,9 @@ const Finish = {
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.2);                     // rich, clear colour
-      col.rgb = (col.rgb - 0.5) * 1.12 + 0.5;                     // crisper contrast
-      col.rgb *= mix(vec3(0.97, 0.99, 1.03), vec3(1.03, 1.0, 0.95), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
+      col.rgb = mix(vec3(l), col.rgb, 1.08 + 0.3 * smoothstep(0.12, 0.55, l));                     // rich, clear colour
+      col.rgb = (col.rgb - 0.5) * 1.2 + 0.5;                     // crisper contrast
+      col.rgb *= mix(vec3(1.0, 1.0, 1.0), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,
 };
 
@@ -72,7 +72,7 @@ function Scene({t}) {
   const tRef = useRef(t); tRef.current = t;
   const post = useMemo(() => {
     gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-    gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.22;
+    gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.18;
     gl.setPixelRatio(1);
     const rt = new THREE.WebGLRenderTarget(size.width, size.height, {type: THREE.HalfFloatType, samples: 4});
     const composer = new EffectComposer(gl, rt);
@@ -171,7 +171,7 @@ function Scene({t}) {
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
     camera.fov = fov; camera.near = 0.25; camera.far = 1800; camera.updateProjectionMatrix();
     // per-location look
-    let L = LOOK[s.loc]; let envI = 0.7;
+    let L = LOOK[s.loc]; let envI = 0.9;
     const blend = (L0, L1, k) => { const c = (x, y) => '#' + new THREE.Color(x).lerp(new THREE.Color(y), k).getHexString();
       return {key: c(L0.key, L1.key), ki: L0.ki + (L1.ki - L0.ki) * k, sky: c(L0.sky, L1.sky), skyBot: c(L0.skyBot, L1.skyBot), fog: c(L0.fog, L1.fog),
         hemiS: c(L0.hemiS, L1.hemiS), hemiG: c(L0.hemiG, L1.hemiG), hi: L0.hi + (L1.hi - L0.hi) * k, near: L0.near + (L1.near - L0.near) * k, far: L0.far + (L1.far - L0.far) * k}; };

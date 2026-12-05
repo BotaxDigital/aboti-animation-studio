@@ -10,7 +10,7 @@ import {buildScenes} from './scenes.js';
 export const SHOT_T = [0, TOTAL];
 export const LOC = [0];
 export const LOOK = [
-  {key: '#fff1d8', ki: 3.3, sky: '#5b94d2', skyBot: '#e4ecf2', fog: '#d9e5ee', hemiS: '#eef2f6', hemiG: '#8f9a6c', hi: 1.3, near: 260, far: 1500},
+  {key: '#fff0d6', ki: 4.4, sky: '#5b94d2', skyBot: '#e4ecf2', fog: '#d9e5ee', hemiS: '#eef2f6', hemiG: '#9a9478', hi: 1.15, near: 260, far: 1500},
 ];
 export const STORM = LOOK[0];
 export const PITS = [{x: -30, z: 30, w: 20, d: 14, h: 3.6}, {x: 30, z: 30, w: 20, d: 14, h: 3.6}];
@@ -23,10 +23,13 @@ const initWorldMats = () => {
     for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '56,46,36' : '176,160,134'},${0.3 + r() * 0.35})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 4.2, 0, 7); g.fill(); }
     for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * h, rr = 10 + r() * 50, gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(40,32,24,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   }, 1.2, {bumpScale: 7, w: 1024, rough: 1});
-  mats.GROUND = painted('#7f7868', 302, [0.16, 0.16], (g, w, h, r) => { // trodden gravel and earth, wheel ruts
-    for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '70,58,44' : '232,220,196'},${0.25 + r() * 0.35})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3.2, 0, 7); g.fill(); }
-    for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(${r() > 0.4 ? '120,100,70' : '60,50,38'},${0.07 + r() * 0.1})`; g.beginPath(); g.ellipse(r() * w, r() * h, 20 + r() * 120, 8 + r() * 40, r() * 3, 0, 7); g.fill(); }
-  }, 1, {bumpScale: 4, w: 1024, rough: 1});
+  mats.GROUND = painted('#7a766b', 302, [0.14, 0.14], (g, w, h, r) => { // trodden gravel: three scales of grit, wet patches, wheel ruts, horse dung and straw
+    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, rr = 40 + r() * 160, gr = g.createRadialGradient(x, y, 0, x, y, rr); const c = r() > 0.5 ? '70,60,48' : '150,138,114'; gr.addColorStop(0, `rgba(${c},${0.12 + r() * 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '52,44,34' : '236,226,204'},${0.3 + r() * 0.4})`; g.beginPath(); g.arc(r() * w, r() * h, 0.8 + r() * 3.4, 0, 7); g.fill(); }
+    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(${r() > 0.5 ? '60,48,36' : '190,170,130'},0.5)`; g.lineWidth = 1.5; const x = r() * w, y = r() * h, a = r() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * (10 + r() * 24), y + Math.sin(a) * (10 + r() * 24)); g.stroke(); }
+    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(52,42,32,${0.12 + r() * 0.12})`; g.beginPath(); g.ellipse(r() * w, r() * h, 30 + r() * 140, 6 + r() * 14, r() * 3, 0, 7); g.fill(); }
+  }, 1, {bumpScale: 7, w: 2048, rough: 1});
+  { const cm = mats.CLAY; mats.CLAY = new THREE.MeshPhysicalMaterial({map: cm.map, bumpMap: cm.bumpMap, bumpScale: 9, roughness: 0.7, clearcoat: 0.1, clearcoatRoughness: 0.6, envMapIntensity: 0.45}); }
   mats.GRASS = painted('#6b8a4a', 303, [0.12, 0.12], (g, w, h, r) => {
     for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '40,70,24' : '170,200,100'},${0.2 + r() * 0.3})`; g.fillRect(r() * w, r() * h, 1.4, 4 + r() * 8); }
     for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, rr = 14 + r() * 60, gr = g.createRadialGradient(x, y, 0, x, y, rr); const c = r() > 0.5 ? '120,150,60' : '70,110,50'; gr.addColorStop(0, `rgba(${c},0.3)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
@@ -60,11 +63,19 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 function plane(tx, ty, tz, w, h, rx, ry, mat, shadow = true) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(tx, ty, tz); m.rotation.set(rx, ry, 0); m.receiveShadow = shadow; return m; }
 
-function tree(r, big = 1) { // plane tree: pale mottled trunk, spreading crown of leaf clusters
+const leafGeo = new THREE.IcosahedronGeometry(1, 0);
+const leafMat = new THREE.MeshStandardMaterial({roughness: 0.85, flatShading: true});
+function tree(r, big = 1) { // plane tree: mottled trunk, forked limbs, a crown of hundreds of leaf clusters in varied greens
   const g = new THREE.Group(); const h = (5 + r() * 2.5) * big;
-  g.add(M(C(0.22 * big, 0.34 * big, h, 8), mats.BARK, [0, h / 2, 0], [0, 0, 0], {hull: 0.02, edges: false}));
-  for (let k = 0; k < 3; k++) { const a = r() * 6.28; g.add(M(C(0.08 * big, 0.14 * big, 2.4 * big, 6), mats.BARK, [Math.cos(a) * 0.8 * big, h - 0.2 * big, Math.sin(a) * 0.8 * big], [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7], {hull: 0.015, edges: false})); }
-  for (let k = 0; k < 7; k++) { const s = (1.7 + r() * 1.3) * big; const m = M(new THREE.IcosahedronGeometry(s, 1), mats.LEAF[k % 3], [(r() - 0.5) * 3.8 * big, h + (r() - 0.2) * 2.2 * big, (r() - 0.5) * 3.8 * big], [r() * 3, r() * 3, 0], {hull: 0.02, edges: false}); m.scale.y = 0.8; g.add(m); }
+  g.add(M(C(0.2 * big, 0.34 * big, h, 8), mats.BARK, [0, h / 2, 0], [0, 0, 0], {hull: 0.02, edges: false}));
+  const limbs = [];
+  for (let k = 0; k < 4; k++) { const a = r() * 6.28, tilt = 0.55 + r() * 0.3; const L = (2.6 + r() * 1.2) * big; g.add(M(C(0.05 * big, 0.13 * big, L, 6), mats.BARK, [Math.cos(a) * Math.sin(tilt) * L / 2, h - 0.2 * big + Math.cos(tilt) * L / 2, Math.sin(a) * Math.sin(tilt) * L / 2], [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], {hull: 0.012, edges: false}));
+    limbs.push([Math.cos(a) * Math.sin(tilt) * L, h - 0.2 * big + Math.cos(tilt) * L, Math.sin(a) * Math.sin(tilt) * L]); }
+  const n = 150, im = new THREE.InstancedMesh(leafGeo, leafMat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+  const greens = ['#4f7a2c', '#5f8c33', '#6e9a3a', '#4a7430', '#7da340', '#58862f'];
+  for (let i = 0; i < n; i++) { const L = limbs[i % limbs.length]; const s = (0.45 + r() * 0.55) * big; p.set(L[0] + (r() - 0.5) * 3.2 * big, L[1] + (r() - 0.3) * 2.4 * big, L[2] + (r() - 0.5) * 3.2 * big); e.set(r() * 3, r() * 3, r() * 3); q.setFromEuler(e); sc.set(s * 1.2, s, s * 1.2);
+    im.setMatrixAt(i, m4.compose(p, q, sc)); const gc = greens[Math.floor(r() * greens.length)]; col.set(gc).multiplyScalar(0.7 + (p.y - h) * 0.06 + r() * 0.3); im.setColorAt(i, col); }
+  im.castShadow = true; im.receiveShadow = true; g.add(im);
   return g;
 }
 
@@ -83,9 +94,9 @@ export function buildWorld() {
   const root = new THREE.Group(); scene.add(root);
   const sky = skyDome(); scene.add(sky);
   scene.fog = new THREE.Fog('#d9e5ee', 260, 1500);
-  const hemi = new THREE.HemisphereLight('#eef2f6', '#8f9a6c', 1.3); scene.add(hemi);
-  const key = new THREE.DirectionalLight('#fff1d8', 3.3);
-  key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 3; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.05;
+  const hemi = new THREE.HemisphereLight('#eef2f6', '#8f9a6c', 1.15); scene.add(hemi);
+  const key = new THREE.DirectionalLight('#fff0d6', 4.4);
+  key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 1.4; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.05;
   Object.assign(key.shadow.camera, {left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 420});
   scene.add(key); scene.add(key.target);
   const anim = [], A = {}, chars = [];
@@ -159,7 +170,7 @@ export function diveAt() { return null; }
 export function shotPlan(A, SC) {
   const T = SHOT_T;
   // camera moves between holds: quick when the next hold is in the same place, a little longer for a real change of place
-  const mv = (a, b) => { const d = V(a).distanceTo(V(b)); return Math.min(1.9, Math.max(0.65, 0.45 + d / 22)); };
+  const mv = (a, b) => { const d = V(a).distanceTo(V(b)); return Math.min(1.3, Math.max(0.55, 0.35 + d / 32)); };
   const chain = (keys, holds) => { for (const [dep, p, l, r = 0, fixed] of holds) { const pv = keys[keys.length - 1], from = pv.t + (pv.h || 0);
     const t = from + (fixed ?? mv(pv.p, p)); keys.push({t, h: Math.max(0, dep - t), p, l, r}); } return keys; };
   const holds = SC.holds(S, chain);

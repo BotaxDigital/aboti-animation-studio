@@ -43,7 +43,7 @@ const TOOLS = {
   none: {grips: [null, null], draw: () => {}},
   handles: {grips: [[0, 0], [0, 0.0]], draw: () => {}},
   shovel: {grips: [[0, 0.72], [0, 1.08]], draw: (g, a) => { a(g, limb(0, 0.28, 0, 1.12, 0.035, 0.035), '#a07850', 20); a(g, [[-0.1, 0.3], [0.1, 0.3], [0.08, 0.04], [0, -0.02], [-0.08, 0.04]], '#8a8f98', 19); a(g, rect(-0.1, 1.08, 0.1, 1.15), '#8a5c3a', 20); }},
-  pick: {grips: [[0, 0.62], [0, 0.95]], draw: (g, a) => { a(g, limb(0, 0, 0, 1.0, 0.04, 0.04), '#a07850', 20); a(g, [[-0.38, 1.0], [0.02, 1.07], [0.4, 1.0], [0.02, 0.96]], '#5f6269', 21); }},
+  pick: {grips: [[0, 0.85], [0, 0.35]], draw: (g, a) => { a(g, limb(0, 0, 0, 1.0, 0.04, 0.04), '#a07850', 20); a(g, [[-0.38, 1.0], [0.02, 1.07], [0.4, 1.0], [0.02, 0.96]], '#5f6269', 21); }},
   rammer: {grips: [[0, 0.72], [0, 1.02]], draw: (g, a) => { a(g, limb(0, 0.1, 0, 1.1, 0.045, 0.045), '#a07850', 20); a(g, rect(-0.14, 0, 0.14, 0.16), '#4f4d52', 21); }},
   hammer: {grips: [[0, 0.78], [0, 0.98]], draw: (g, a) => { a(g, limb(0, 0, 0, 1.05, 0.04, 0.04), '#a07850', 20); a(g, rect(-0.13, 1.0, 0.13, 1.14), '#4a4a50', 21); }},
   tongs: {grips: [null, [0, 0.0]], draw: (g, a) => { a(g, limb(0, 0, 0.0, 0.62, 0.03, 0.025), '#3a3a40', 20); a(g, limb(0.025, 0.0, 0.05, 0.62, 0.025, 0.02), '#4a4a50', 20); a(g, circle(0.0, 0.64, 0.035, 0.07, 10), '#ff6a20', 21); }},
@@ -70,8 +70,9 @@ export const ACT = {
     [0.72, 0.66, 0.78, 0.9, 0.12, 0.0, -0.05], [0.80, 0.70, 0.66, 1.4, 0.12, 0.0, -0.05],     // swing and throw
     [0.90, 0.62, 0.30, 0.2, 0.30, 0.06, 0.15]]},
   pick: {tool: 'pick', T: 1.7, keys: [
-    [0.00, 0.30, 0.95, 0.9, -0.12, 0.0, -0.05], [0.28, -0.06, 1.55, 2.25, -0.30, 0.0, -0.1], [0.42, -0.1, 1.65, 2.55, -0.34, 0.0, -0.12],   // swing up behind
-    [0.56, 0.5, 0.6, 0.55, 0.32, 0.08, 0.25], [0.62, 0.70, 0.02, 0.0, 0.46, 0.12, 0.3], [0.72, 0.70, 0.02, 0.0, 0.42, 0.10, 0.3], [0.86, 0.45, 0.5, 0.5, 0.1, 0.02, 0.1]]},
+    [0.00, 0.30, 1.10, -0.9, -0.12, 0.0, -0.05], [0.30, 0.25, 1.15, -1.1, -0.22, 0.0, -0.1],   // swing up and back over the shoulder
+    [0.48, 0.20, 1.15, 0.6, 0.0, 0.0, 0.0], [0.60, 0.10, 1.00, 2.3, 0.45, 0.14, 0.25],         // down-swing and the blow
+    [0.70, 0.10, 0.98, 2.3, 0.48, 0.16, 0.25], [0.85, 0.20, 1.05, 0.5, 0.1, 0.02, 0.1]]},
   ram: {tool: 'rammer', T: 1.1, keys: [
     [0.00, 0.50, 0.06, 0.0, 0.18, 0.04, 0.12], [0.30, 0.46, 0.55, -0.05, 0.02, 0.0, 0.05], [0.45, 0.46, 0.62, -0.05, 0.0, 0.0, 0.05], [0.62, 0.50, 0.06, 0.0, 0.2, 0.06, 0.15], [0.74, 0.50, 0.04, 0.0, 0.2, 0.06, 0.15]]},
   sledge: {tool: 'hammer', T: 1.5, keys: [
@@ -190,7 +191,7 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   else if (hat === 'beret') { part(head, circle(0.03, top - 0.03, 0.3, 0.1), hatColor, 14, r); part(head, circle(0.03, top - 0.02, 0.05, 0.03), hatColor, 15, r, 0.008); }
   else if (hat === 'straw') { part(head, circle(0, top - 0.04, 0.42, 0.05), '#d9bd7c', 14, r); part(head, circle(0, top - 0.02, 0.2, 0.16, 18, 0, Math.PI), '#d9bd7c', 15, r); part(head, rect(-0.2, top - 0.02, 0.2, top + 0.03), '#6a2a24', 16, r, 0); }
   root.scale.setScalar(scale);
-  const ph = r() * 6;
+  const self = {ph: r() * 6};
   const tmp = new THREE.Vector3(), tq = new THREE.Quaternion();
   // the tool group lives in the ground frame (flatG)
   const toolG = new THREE.Group(); flatG.add(toolG);
@@ -204,6 +205,7 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   const state = {action, walking: 0, target: null, flip: 1, tool: null, workK: 1, t0: 0};
   const sc = Math.sin;
   const update = (t, cam) => {
+    const ph = self.ph;
     const act = ACT[state.action] || ACT.idle; const toolName = state.tool || act.tool; if (toolName !== curTool) buildTool(toolName);
     const TL = TOOLS[toolName] || TOOLS.none;
     const wk = state.walking, w = t * 6.2 * speed + ph;
@@ -223,7 +225,7 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     const stride = 0.26 * wk;
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1; const ph2 = w + i * Math.PI; const walkX = Math.sin(ph2) * stride, lift = Math.max(0, Math.cos(ph2)) * 0.12 * wk;
-      const stance = (1 - wk) * (s * 0.07 + (crouch > 0.03 ? s * 0.1 : 0) + (s > 0 ? leanA * 0.4 : -leanA * 0.3));
+      const stance = (1 - wk) * (s * 0.07 + (crouch > 0.03 ? s * 0.1 : 0) + (s > 0 ? Math.max(0, leanA) * 0.4 : -Math.max(0, leanA) * 0.3));
       const fxp = stance + walkX, fyp = 0.07 + lift;
       const p = ik2(0, 0, fxp - hipX - s * 0.03, fyp - hipY, T1, T2, false); // knee forward: choose solution with knee ahead of the line
       const hx = p.h[0], hy = p.h[1];
@@ -287,5 +289,6 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
   // world position of a hand (0 left, 1 right) after update(): in flatG ground frame then through the root transform
   const handPos = (i, out = new THREE.Vector3()) => { arms[i].hd.updateWorldMatrix(true, false); return out.setFromMatrixPosition(arms[i].hd.matrixWorld); };
   const toolPos = (out = new THREE.Vector3()) => { toolG.updateWorldMatrix(true, false); return out.setFromMatrixPosition(toolG.matrixWorld); };
-  return {root, update, state, handPos, toolPos, ph, bb, legs, arms};
+  self.root = root; self.update = update; self.state = state; self.handPos = handPos; self.toolPos = toolPos; self.bb = bb; self.legs = legs; self.arms = arms;
+  return self;
 }

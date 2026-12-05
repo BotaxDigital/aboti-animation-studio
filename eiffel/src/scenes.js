@@ -37,14 +37,14 @@ export function buildScenes(X) {
   const loadB = wheelbarrow(3, '#a07848'); loadB.position.set(P.x - 6.5, FL, P.z + 2.4); loadB.rotation.y = 2.9; root.add(loadB);
   const tgtLoad = V3(P.x - 6.5, FL + 0.8, P.z + 2.4);
   // diggers (throw earth into the barrow) and pickers (break the clay face)
-  const dig1 = worker(W1, 11, [P.x - 4.4, FL, P.z + 0.6], 'dig', tgtLoad); dig1.ph = 0.0; fx.toss(dig1, {rate: 1 / 2.4, at: 0.8, hand: 1, target: tgtLoad, colors: CLAYS});
-  const dig2 = worker(W2, 12, [P.x - 8.4, FL, P.z + 0.2], 'dig', tgtLoad); dig2.ph = 0.37; fx.toss(dig2, {rate: 1 / 2.4, at: 0.8, hand: 1, target: tgtLoad, colors: CLAYS});
-  const pk1 = worker(W3, 13, [P.x - 1.0, FL, P.z - P.d / 2 + 1.5], 'pick', V3(P.x - 1.0, FL + 1.0, P.z - P.d / 2 + 0.1)); fx.strike(pk1, {rate: 1 / 1.7, at: 0.66, hand: 1, target: V3(P.x - 1.0, FL + 0.7, P.z - P.d / 2 + 0.2), gy: FL, colors: CLAYS, n: 8});
-  const pk2 = worker(W1, 14, [P.x + 2.2, FL, P.z - P.d / 2 + 1.6], 'pick', V3(P.x + 2.2, FL + 1.2, P.z - P.d / 2 + 0.1)); pk2.ph = 0.45; fx.strike(pk2, {rate: 1 / 1.7, at: 0.66, hand: 1, target: V3(P.x + 2.2, FL + 0.9, P.z - P.d / 2 + 0.2), gy: FL, colors: CLAYS, n: 8});
+  const dig1 = worker(W1, 11, [P.x - 4.4, FL, P.z + 0.6], 'dig', tgtLoad); dig1.ph = 0.0; fx.toss(dig1, {rate: 1 / 2.4, at: 0.8, hand: 1, target: tgtLoad, colors: CLAYS}); fx.strike(dig1, {rate: 1 / 2.4, at: 0.12, hand: 1, target: V3(P.x - 3.2, FL, P.z + 0.4), gy: FL, colors: CLAYS, n: 5, life: 0.8});
+  const dig2 = worker(W2, 12, [P.x - 8.4, FL, P.z + 0.2], 'dig', tgtLoad); dig2.ph = 0.37; fx.toss(dig2, {rate: 1 / 2.4, at: 0.8, hand: 1, target: tgtLoad, colors: CLAYS}); fx.strike(dig2, {rate: 1 / 2.4, at: 0.12, hand: 1, target: V3(P.x - 7.2, FL, P.z + 0.2), gy: FL, colors: CLAYS, n: 5, life: 0.8});
+  const pk1 = worker(W3, 13, [P.x - 1.0, FL, P.z - P.d / 2 + 1.5], 'pick', V3(P.x - 1.0, FL + 1.0, P.z - P.d / 2 + 0.1)); fx.strike(pk1, {rate: 1 / 1.7, at: 0.62, hand: 1, target: V3(P.x - 1.0, FL + 0.7, P.z - P.d / 2 + 0.2), gy: FL, colors: CLAYS, n: 12});
+  const pk2 = worker(W1, 14, [P.x + 2.2, FL, P.z - P.d / 2 + 1.6], 'pick', V3(P.x + 2.2, FL + 1.2, P.z - P.d / 2 + 0.1)); pk2.ph = 0.45; fx.strike(pk2, {rate: 1 / 1.7, at: 0.62, hand: 1, target: V3(P.x + 2.2, FL + 0.9, P.z - P.d / 2 + 0.2), gy: FL, colors: CLAYS, n: 8});
   // barrow men: load at the floor, push up the ramp, dump on the heap, come back
   const HEAP = [P.x + P.w / 2 + 2.6, rz], LOAD = [P.x - 4.6, rz];
   const barrowMan = (opts, seed, off) => {
-    const c = worker(opts, seed, [0, 0, 0], 'push', V3(0, 0, 0)); const bw = wheelbarrow(seed, '#a07848'); root.add(bw); const fill = bw.children[1];
+    const c = worker(opts, seed, [0, 0, 0], 'push', V3(0, 0, 0)); const bw = wheelbarrow(seed, '#a07848'); const pv = new THREE.Group(); pv.rotation.order = 'YXZ'; pv.add(bw); bw.position.set(-0.75, 0, 0); root.add(pv); const fill = bw.children[1];
     const up = (HEAP[0] - LOAD[0]) / 1.5, down = (HEAP[0] - LOAD[0]) / 2.0, T1 = 3.0, T2 = 1.4, PER = T1 + up + T2 + down;
     anim.push((t) => {
       const u = (((t + off) % PER) + PER) % PER; let x, z, dir, walking = 0, full = true;
@@ -56,11 +56,13 @@ export function buildScenes(X) {
       const y = rampY(x), a = Math.atan(slope) * (x > rx0 && x < rx1 ? 1 : 0);
       c.root.position.set(x, y, z); c.state.walking = walking; c.state.workK = walking ? 1 : 0;
       c.state.target = V3(x + dir * 5, y, z);
-      bw.position.set(x + dir * 1.05, y + 0.02, z); bw.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); bw.rotation.z = dir > 0 ? a : -a;
-      fill.visible = full;
+      const dumpK = (u >= T1 + up && u < T1 + up + T2) ? Math.sin(Math.min(1, (u - T1 - up) / T2) * Math.PI) : 0;   // tip the barrow forward over the heap
+      pv.position.set(x + dir * 1.8, y + 0.02, z); pv.rotation.set(0, dir > 0 ? 0 : Math.PI, dir > 0 ? a : -a - 0); pv.rotation.z = (dir > 0 ? a : -a) - dumpK * 0.7;
+      fill.visible = full && !(dumpK > 0.55);
     });
     return c; };
-  barrowMan(W2, 21, 1.2); barrowMan(W3, 22, 13.5);
+  { const b1 = barrowMan(W2, 21, 1.2), b2 = barrowMan(W3, 22, 13.5);
+    for (const [bm, off] of [[b1, 1.2], [b2, 13.5]]) { bm.ph = off / 25.6; fx.toss(bm, {rate: 1 / 25.6, at: (3.0 + (HEAP[0] - LOAD[0]) / 1.5 + 0.5) / 25.6, hand: 1, target: V3(HEAP[0] + 1.2, 0.4, rz), colors: CLAYS, n: 16, flight: 0.5}); } }
   // foreman on the lip and the surveyor with his theodolite
   worker({...SUIT, hat: 'top', hatColor: '#2a272c', beard: '#3a3430', seed: 5}, 31, [P.x + 4.0, 0, P.z - P.d / 2 - 1.1], 'draw', V3(P.x + 2, 0, P.z - 2));
   { const sx = P.x + 11.0, sz = P.z - P.d / 2 - 2.4; const tg = new THREE.Group(); tg.position.set(sx, 0, sz);
@@ -131,14 +133,14 @@ export function buildScenes(X) {
   const holds = (S, chain) => {
     const st = (i) => S[i].start, en = (i) => S[i].end;
     return chain([{t: 0, h: 1.0, p: [-36.5, 4.4, 43.5], l: [-31.0, -2.2, 28.5], r: 0.012}], [
-      [3.3, [-28.5, -1.9, 33.8], [-34.0, -2.4, 29.4], 0, 2.2],                 // 0: first pit: down among the diggers
+      [3.3, [-28.5, -1.9, 33.8], [-34.0, -2.4, 29.4], 0, 1.5],                 // 0: first pit: down among the diggers
       [5.0, [-29.0, -1.7, 31.4], [-29.6, -2.5, 24.6]],                          //    the pickers at the clay face
       [7.5, [-25.5, -0.6, 26.2], [-26.2, -1.9, 33.0]],                          //    barrow men on the ramp
-      [8.1, [-22.0, 3.0, 41.0], [-25.0, -1.2, 31.0], 0, 0.9],                  //    up out of the pit (never under the ground)
-      [11.0, [0.4, 0.9, 63.5], [0.2, 1.2, 52.0], 0, 1.8],                      // 1: the drawing, from its foot
-      [13.1, [1.2, 5.0, 62.0], [0.4, 4.4, 52.0], 0, 1.7],                      //    up the drawing to the 300 m mark
+      [8.1, [-22.0, 3.0, 41.0], [-25.0, -1.2, 31.0], 0, 0.6],                  //    up out of the pit (never under the ground)
+      [11.0, [0.4, 0.9, 63.5], [0.2, 1.2, 52.0], 0, 1.1],                      // 1: the drawing, from its foot
+      [13.1, [1.2, 5.0, 62.0], [0.4, 4.4, 52.0], 0, 1.1],                      //    up the drawing to the 300 m mark
       [st(2) - 0.2, [1.6, 6.3, 59.0], [0.7, 5.7, 52.0]],
-      [18.2, [9.0, 2.0, 64.0], [-1.3, 1.9, 52.0], 0, 1.7],                     // 2: Eiffel and his engineers
+      [18.2, [9.0, 2.0, 64.0], [-1.3, 1.9, 52.0], 0, 1.0],                     // 2: Eiffel and his engineers
       [20.9, [-6.6, 2.1, 61.0], [2.2, 1.6, 52.0]],
     ]);
   };
