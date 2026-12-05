@@ -290,7 +290,7 @@ export function buildWorld() {
   // ---------- land: lawns of the Kedu plain, palms and big trees, Merapi and Merbabu ----------
   root.add(ground(3000, 3000, GRASS, 0));
   { const gv = painted('#a89c86', 607, [0.25, 0.25], (g, w, h, r) => { for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '70,64,56' : '220,212,196'},${0.3 + r() * 0.3})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 3, 0, 7); g.fill(); } }, 0.5, {bumpScale: 3});
-    const ap = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(outline(68), [outline(58.9).reverse()])), gv); ap.rotation.x = -Math.PI / 2; ap.position.y = 0.02; ap.receiveShadow = true; root.add(ap); }
+    const ap = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(outline(68), [outline(58.9).reverse()])), gv); ap.rotation.x = -Math.PI / 2; ap.position.y = 0.06; ap.receiveShadow = true; ap.material.polygonOffset = true; ap.material.polygonOffsetFactor = -4; ap.material.polygonOffsetUnits = -4; root.add(ap); }
   { const mt = toon('#5d7f7a', {rough: 1}); const smoke = toon('#f1f1ec');
     for (const [x, z, r, h] of [[-330, -720, 330, 300], [-760, -560, 300, 250], [420, -820, 260, 120], [700, -600, 240, 90]]) {
       const m = M(new THREE.ConeGeometry(r, h, 48, 1, true), mt, [x, h / 2 - 2, z], [0, 0, 0], {hull: 0, edges: false}); m.castShadow = false; root.add(m); }

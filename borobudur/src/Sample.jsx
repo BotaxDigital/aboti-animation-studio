@@ -169,7 +169,7 @@ function Scene({t}) {
     const fov = 80; let zoom = 0;
     for (const [ci, c] of SHOT_T.slice(1, -1).entries()) { if (plan[ci].flyOut) continue; const d = Math.abs(t - c); if (d < TZ) zoom = Math.max(zoom, 0.8 * (1 - d / TZ)); }
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.rotateZ(roll);
-    camera.fov = fov; camera.near = 0.03; camera.far = 2000; camera.updateProjectionMatrix();
+    camera.fov = fov; camera.near = 0.25; camera.far = 1800; camera.updateProjectionMatrix();
     // per-location look
     let L = LOOK[s.loc]; let envI = 0.9;
     if (s.loc === 1) { // blend toward the 1915 storm look
@@ -187,7 +187,9 @@ function Scene({t}) {
     W.hemi.color.set(L.hemiS); W.hemi.groundColor.set(L.hemiG); W.hemi.intensity = L.hi * 0.45 * (1 - 0.85 * inK); // most fill now comes from the sky environment
     W.key.color.set(L.key); W.key.intensity = L.ki * (1 - 0.9 * inK);
     // the sun's shadow box follows what the camera looks at and grows with the view (sharp close, complete wide)
-    const C0 = [l.x, l.y - 2, l.z], ext = Math.min(110, Math.max(14, p.distanceTo(l) * 0.75));
+    const want = Math.min(110, Math.max(14, p.distanceTo(l) * 0.75)), ext = [14, 24, 40, 70, 110].find((e) => e >= want) || 110; // stepped, so the shadow map does not swim
+    const texel = (2 * ext) / 4096, snap = (v) => Math.round(v / (texel * 8)) * texel * 8;
+    const C0 = [snap(l.x), snap(l.y - 2), snap(l.z)];
     const SC = W.key.shadow.camera; if (SC.right !== ext) { SC.left = SC.bottom = -ext; SC.right = SC.top = ext; SC.updateProjectionMatrix(); }
     W.key.target.position.set(C0[0], C0[1], C0[2]);
     W.key.position.set(C0[0] - 60, C0[1] + 95, C0[2] + 55);
