@@ -161,6 +161,9 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     part(head, [[-0.44, top - 0.1], [0.44, top - 0.1], [0.0, top + 0.2]], hatColor, 14, r);
     part(head, [[-0.3, top - 0.05], [0.3, top - 0.05], [0.29, top - 0.03], [-0.29, top - 0.03]], '#a8844e', 15, r, 0);
     part(head, [[-0.15, top + 0.05], [0.15, top + 0.05], [0.14, top + 0.07], [-0.14, top + 0.07]], '#a8844e', 15, r, 0);
+  } else if (hat === 'ikat') { // cloth headband
+    part(head, [[-0.245, top - 0.09], [0.245, top - 0.09], [0.24, top - 0.03], [-0.24, top - 0.03]], hatColor, 14, r, 0.008);
+    part(head, [[0.22, top - 0.06], [0.34, top - 0.14], [0.31, top - 0.2], [0.2, top - 0.1]], hatColor, 15, r, 0.006);
   } else if (hat === 'peci') { // black velvet cap
     part(head, [[-0.215, top - 0.08], [0.215, top - 0.08], [0.195, top + 0.1], [-0.195, top + 0.1]], hatColor, 14, r);
   } else if (hat === 'cap') {
@@ -195,6 +198,8 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     const g = hand(0); addFlat(g, [[-0.08, -0.03], [0.08, -0.03], [0.07, -0.2], [-0.07, -0.2]], '#6b6a70', 20); addFlat(g, [[-0.075, -0.03], [0.075, -0.03], [0.075, -0.06], [-0.075, -0.06]], '#f4f0e6', 21); }
   if (prop === 'crowbar') { const h = hand(1); addFlat(h, limb(0, 0.12, 0.02, -1.05, 0.03, 0.026), '#4a4c52', 20); addFlat(h, [[0.0, -1.03], [0.09, -1.1], [0.07, -1.13], [-0.02, -1.06]], '#4a4c52', 21); }
   if (prop === 'clipboard') { const h = hand(1); addFlat(h, [[-0.14, 0.02], [0.08, 0.02], [0.08, 0.3], [-0.14, 0.3]], '#a07850', 20); addFlat(h, [[-0.12, 0.04], [0.06, 0.04], [0.06, 0.26], [-0.12, 0.26]], '#f4f0e6', 21); }
+  if (prop === 'level') { const h = hand(1); addFlat(h, [[-0.55, -0.02], [0.35, -0.02], [0.35, 0.07], [-0.55, 0.07]], '#d9a21a', 20); addFlat(h, circle(-0.1, 0.025, 0.06, 0.03), '#bfe6c8', 21); }
+  if (prop === 'rake') { const h = hand(1); addFlat(h, limb(0, 0.3, 0.3, -0.75, 0.03, 0.03), '#a07850', 20); addFlat(h, [[0.2, -0.75], [0.52, -0.8], [0.52, -0.86], [0.2, -0.82]], '#55535a', 21); }
   if (prop === 'pencil') { const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.2, 0.025, 0.012), '#e0b020', 20); }
   if (prop === 'injector') { const h = hand(1); addFlat(h, limb(0, 0.04, 0, -0.32, 0.09, 0.07), '#c84a32', 20); addFlat(h, limb(0, -0.3, 0, -0.5, 0.025, 0.02), '#55535a', 21);
     addFlat(h, limb(0, 0.06, -0.3, -0.75, 0.035, 0.035), '#2f2b2d', 19); }
@@ -254,6 +259,9 @@ export function makeCharacter({jacket = '#3e5c7a', jacket2 = '#2f4760', trousers
     trowel: (t) => { const w = t * 3.2 + ph; return {aL: 0.9, aR: 1.05 + S(w) * 0.25, lean: -0.24, head: -0.25, bob: -0.04}; },
     lever: (t) => { const w = t * 1.6 + ph, k = 0.5 + 0.5 * S(w); return {aL: 0.95 + k * 0.35, aR: 0.75 + k * 0.45, lean: -0.22 - k * 0.12, bob: -k * 0.03, head: -0.18}; },
     write: (t) => { const w = t * 6 + ph; return {aL: 1.1 + S(w) * 0.06, aR: 1.25, head: 0.2}; },
+    scrub: (t) => { const w = t * 8 + ph; return {aL: 0.7, aR: 1.15 + S(w) * 0.22, lean: -0.2 + S(w) * 0.03, head: -0.22, bob: -0.03}; },
+    pour: (t) => { const f = ((t * 0.5 + ph) % 1 + 1) % 1, k = Math.sin(Math.min(1, f / 0.5) * Math.PI) ; return {aL: 0.9 + k * 0.8, aR: 0.5, lean: -0.1 - k * 0.12, head: -0.15}; },
+    brushUp: (t) => { const w = t * 6 + ph; return {aL: 0.3, aR: 2.1 + S(w) * 0.25, lean: -0.08, head: 0.12}; },
     barrow: (t) => ({aL: 0.55, aR: 0.6, lean: -0.18}),
     explain: (t) => { const w = t * 1.9 + ph; return {aL: 0.6, aR: 1.3 + S(w) * 0.35, head: S(w * 0.5) * 0.08}; },
     holdHat: (t) => ({aL: -0.1 + S(t * 3 + ph) * 0.1, aR: 2.9 + S(t * 7 + ph) * 0.05, lean: -0.12 + S(t * 4 + ph) * 0.04}),

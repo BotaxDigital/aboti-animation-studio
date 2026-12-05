@@ -6,10 +6,12 @@ import {makeCharacter} from './char.js';
 import {makeFX} from './work.js';
 import {wordTime, TOTAL, S, ramp, ease} from './timing.js';
 import {ladder} from './props.js';
+import {buildScenes} from './scenes.js';
 
 export const SHOT_T = [0, TOTAL];
 export const SHOT_LOC = [0];
-export const STORM = {key: '#fff', ki: 1, sky: '#fff', skyBot: '#fff', fog: '#fff', hemiS: '#fff', hemiG: '#fff', hi: 1, near: 1, far: 2};
+export const STORM = {key: '#e0e6ea', ki: 2.2, sky: '#7f90a0', skyBot: '#cdd5d8', fog: '#c6cfd2', hemiS: '#d2dbe2', hemiG: '#647452', hi: 1.3, near: 140, far: 800};
+const DAWN = {key: '#ffae6a', ki: 3.8, sky: '#4a74b8', skyBot: '#ffc99a', fog: '#f1c6a0', hemiS: '#b9c6e2', hemiG: '#7a6a4e', hi: 1.0, near: 90, far: 800};
 export const stormK = () => 0;
 export const LOC = [0];
 export const LOCP = [[14, 2, 58]];
@@ -76,7 +78,7 @@ function reliefTex(seed) {
     weather(g, w, h, r, 0.6);
   }});
 }
-let STONE, STONE_FLOOR, BLOCKM, EARTH, GRASS, BAMBOO;
+let STONE, STONE_FLOOR, BLOCKM, EARTH, GRASS, BAMBOO, MOSSY, CLEAN, CONCRETE, BITUMEN;
 const RELIEF = [];
 function stoneMats() {
   STONE = painted('#86827a', 601, [0.5, 0.5], (g, w, h, r) => { stoneCourses(g, w, h, r); weather(g, w, h, r, 0.7); }, 0.6, {bumpScale: 1.2, w: 1024, rough: 0.93});
@@ -84,11 +86,15 @@ function stoneMats() {
   BLOCKM = painted('#8e8a80', 603, [1, 1], (g, w, h, r) => { weather(g, w, h, r, 0.25); g.strokeStyle = 'rgba(20,20,18,0.75)'; g.lineWidth = 14; g.strokeRect(0, 0, w, h); }, 0.6, {bumpScale: 0.8, rough: 0.93});
   EARTH = painted('#6b4f3a', 604, [0.4, 0.4], (g, w, h, r) => { for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '40,24,14' : '170,120,80'},${0.2 + r() * 0.3})`; g.beginPath(); g.arc(r() * w, r() * h, 1 + r() * 4, 0, 7); g.fill(); }
     for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(45,30,20,0.25)'; g.beginPath(); g.ellipse(r() * w, r() * h, 10 + r() * 50, 6 + r() * 20, r() * 3, 0, 7); g.fill(); } }, 1, {bumpScale: 1.5, rough: 0.95});
-  GRASS = painted('#5a6b3e', 605, [0.08, 0.08], (g, w, h, r) => { for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, rr = 30 + r() * 120; const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+  GRASS = painted('#667a42', 605, [0.08, 0.08], (g, w, h, r) => { for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, rr = 30 + r() * 120; const gr = g.createRadialGradient(x, y, 0, x, y, rr);
     gr.addColorStop(0, `rgba(${r() > 0.5 ? '120,160,60' : '50,90,40'},0.35)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
     for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '40,80,30' : '150,190,90'},${0.2 + r() * 0.3})`; g.fillRect(r() * w, r() * h, 1.5, 3 + r() * 3); } }, 0.2, {bumpScale: 2, w: 1024});
   BAMBOO = painted('#c9a35a', 606, [1, 3], (g, w, h) => { for (let y = 0; y < h; y += 64) { g.fillStyle = 'rgba(90,60,25,0.6)'; g.fillRect(0, y, w, 5); } }, 0.6);
-  for (const m of [STONE, STONE_FLOOR, BLOCKM, EARTH]) m.envMapIntensity = 0.6;
+  MOSSY = painted('#7a8260', 608, [1, 1], (g, w, h, r) => { weather(g, w, h, r, 2.4); g.strokeStyle = 'rgba(20,20,18,0.75)'; g.lineWidth = 14; g.strokeRect(0, 0, w, h); }, 0.6, {bumpScale: 0.8, rough: 0.95});
+  CLEAN = painted('#b3ae9f', 609, [1, 1], (g, w, h, r) => { for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '40,40,36' : '255,252,240'},${0.05 + r() * 0.1})`; g.fillRect(r() * w, r() * h, 2, 2); } g.strokeStyle = 'rgba(40,38,34,0.7)'; g.lineWidth = 14; g.strokeRect(0, 0, w, h); }, 0.4, {bumpScale: 0.8, rough: 0.9});
+  CONCRETE = painted('#a9a7a0', 611, [0.5, 0.5], (g, w, h, r) => { for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '60,60,58' : '230,230,224'},${0.08 + r() * 0.12})`; g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3); } }, 0.5, {bumpScale: 1.4, rough: 0.95});
+  BITUMEN = toon('#17171a', {rough: 0.35, metal: 0.05});
+  for (const m of [STONE, STONE_FLOOR, BLOCKM, EARTH, MOSSY, CLEAN, CONCRETE]) m.envMapIntensity = 0.6;
   for (const H of [4.4, 3.8, 3.4, 3.2]) { const m = toon('#fff', {map: reliefTex(610 + RELIEF.length), bumpScale: 1.6, rough: 0.93}); m.bumpMap = m.map; m.map.repeat.set(1 / 2.8, -1 / H); m.map.offset.set(0, 1 / H); m.map.needsUpdate = true; RELIEF.push(m); }
 }
 
@@ -298,79 +304,19 @@ export function buildWorld() {
   { const rc = rng(77); for (let i = 0; i < 10; i++) { const c = cloud(rc, '#fbf8f0'); c.position.set(-300 + i * 70 + rc() * 30, 90 + rc() * 40, -380 - rc() * 120); c.scale.setScalar(3.4); root.add(c); } }
   { const r = rng(32); for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = 85 + r() * 110; const x = Math.sin(a) * d, z = Math.cos(a) * d; if (z > 60 && Math.abs(x) < 70) continue; const p = r() > 0.35 ? palm(r) : bigTree(r); p.position.set(x, 0, z); root.add(p); } }
   { const r = rng(35); for (const [x, z] of [[-62, 96], [-70, 84], [-52, 108], [-80, 104], [-88, 76], [52, 104], [64, 96], [76, 88], [-40, 128], [-58, 132]]) { const p = r() > 0.4 ? palm(r) : bigTree(r); p.position.set(x + r() * 3, 0, z + r() * 3); root.add(p); } }
-  scatterGround(root, [-90, 90, 60, 115], {seed: 701, pebbles: 2200, rocks: 50, tufts: 900, palette: ['#77746c', '#8a867c', '#5f5c56', '#9c978c'], grass: ['#5c8a34', '#6f9a3c', '#4d7a2c', '#86a84a'], keep: (x, z) => z > 61});
+  scatterGround(root, [-90, 110, 60, 125], {seed: 701, pebbles: 2600, rocks: 60, tufts: 4200, palette: ['#77746c', '#8a867c', '#5f5c56', '#9c978c'], grass: ['#5c8a34', '#6f9a3c', '#4d7a2c', '#86a84a'], keep: (x, z) => z > 61});
   scatterGround(root, [-90, 90, -115, 60], {seed: 702, pebbles: 1200, rocks: 30, tufts: 900, palette: ['#77746c', '#8a867c'], grass: ['#5c8a34', '#6f9a3c', '#4d7a2c', '#86a84a'], keep: (x, z) => Math.abs(x) > 61 || Math.abs(z) > 61});
 
   // ---------- the temple, with the dismantling works on the south face of gallery 1 ----------
   const GAP = [8, 20], PIT = [9.5, 19, 52.4, 56.8];
   const tmp = buildTemple(root, {cuts: [GAP], pit: PIT});
-  // the earth of the hill under the stones, seen where the floor slabs were lifted
-  root.add(M(B(PIT[1] - PIT[0], 3.0, PIT[3] - PIT[2]), EARTH, [(PIT[0] + PIT[1]) / 2, 1.5, (PIT[2] + PIT[3]) / 2], [0, 0, 0], {hull: 0, edges: false}));
-  { const r = rng(61); const lumps = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), EARTH, 40); const m4 = new THREE.Matrix4();
-    for (let i = 0; i < 40; i++) { const s = 0.15 + r() * 0.3; m4.compose(V3(PIT[0] + 0.5 + r() * (PIT[1] - PIT[0] - 1), 3.0, PIT[2] + 0.4 + r() * (PIT[3] - PIT[2] - 0.8)), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), V3(s, s * 0.6, s)); lumps.setMatrixAt(i, m4); }
-    lumps.castShadow = lumps.receiveShadow = true; root.add(lumps); }
-  // the half-dismantled balustrade: dry-laid blocks, no mortar, taken down course by course from the right
-  const BL = 0.6, BH = 0.31, BD = 0.88, ZW = 59 - 0.45, YB = 4.2;
-  const course = (c) => Math.max(2, Math.min(8, Math.round(8 - Math.max(0, c - 2) * 1.0)));
-  const blocks = []; for (let c = 0; c < 20; c++) for (let k = 0; k < course(c); k++) blocks.push([GAP[0] + (c + 0.5) * BL + (k % 2 ? 0.0 : 0.0), YB + (k + 0.5) * BH, ZW]);
-  const LEV = {c: 7}; LEV.k = course(LEV.c) - 1; // the block being levered out
-  const levIdx = blocks.findIndex(([x, y]) => Math.abs(x - (GAP[0] + (LEV.c + 0.5) * BL)) < 1e-3 && Math.abs(y - (YB + (LEV.k + 0.5) * BH)) < 1e-3);
-  const levBlock = blocks.splice(levIdx, 1)[0];
-  { const geo = new THREE.BoxGeometry(BL - 0.025, BH - 0.02, BD); const im = new THREE.InstancedMesh(geo, BLOCKM, blocks.length); const m4 = new THREE.Matrix4(), r = rng(62);
-    blocks.forEach(([x, y, z], i) => { m4.makeTranslation(x + (r() - 0.5) * 0.02, y, z + (r() - 0.5) * 0.04); im.setMatrixAt(i, m4); }); im.castShadow = im.receiveShadow = true; root.add(im); }
-  const lev = M(B(BL - 0.025, BH - 0.02, BD), BLOCKM, levBlock, [0, 0, 0], {hull: 0.01, lw: 1.0}); root.add(lev);
-  // floor slabs and wall blocks already taken down, stacked on the gallery floor and on pallets below
-  { const st = []; const r = rng(63);
-    for (let i = 0; i < 18; i++) st.push([20.8 + (i % 3) * 0.64, YB + 0.16 + Math.floor(i / 6) * 0.32, 54.0 + (Math.floor(i / 3) % 2) * 0.95]);
-    for (let i = 0; i < 24; i++) st.push([3.0 + (i % 4) * 0.64, 0.16 + 0.14 + Math.floor(i / 8) * 0.32, 61.6 + (Math.floor(i / 4) % 2) * 0.95]);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(BL - 0.03, BH - 0.02, BD - 0.04), BLOCKM, st.length); const m4 = new THREE.Matrix4();
-    st.forEach(([x, y, z], i) => { m4.makeRotationY((r() - 0.5) * 0.06).setPosition(x, y, z); im.setMatrixAt(i, m4); }); im.castShadow = im.receiveShadow = true; root.add(im);
-    root.add(M(B(2.8, 0.14, 2.2), MAT.timber, [4.0, 0.07, 62.1], [0, 0, 0], {hull: 0.01, lw: 1})); }
-  // rows of numbered stones waiting on the lawn
-  { const r = rng(64); const st = []; for (let row = 0; row < 7; row++) for (let i = 0; i < 26; i++) st.push([26 + i * 0.85, 0.16, 70 + row * 1.6 + (r() - 0.5) * 0.1]);
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(BL - 0.03, BH - 0.02, BD - 0.04), BLOCKM, st.length); const m4 = new THREE.Matrix4();
-    st.forEach(([x, y, z], i) => { m4.makeRotationY((r() - 0.5) * 0.12).setPosition(x, y, z); im.setMatrixAt(i, m4); }); im.castShadow = im.receiveShadow = true; root.add(im); }
-
-  // the crowbar man levers the top block loose; dust and chips at every heave
-  const levY0 = levBlock[1], levZ0 = levBlock[2];
-  const crow = person({...PECI, ...W1, seed: 801, action: 'lever', prop: 'crowbar'}, [GAP[0] + (LEV.c + 0.5) * BL - 0.75, YB, 57.55]);
-  const levPos = V3(); crow.state.target = levPos;
-  anim.push((t) => { const k = ease(ramp(t, S[1].start - 0.6, S[2].start + 0.6)); const heave = Math.max(0, Math.sin((t * 1.6 + crow.ph) )) * 0.02 * (k > 0 && k < 1 ? 1 : 0);
-    lev.position.set(levBlock[0], levY0 + 0.02 * k + heave, levZ0 - 0.55 * k); lev.rotation.y = 0.12 * k; levPos.copy(lev.position); });
-  fx.strike(crow, {rate: 1.6 / (Math.PI * 2), at: 0.25, hand: 1, target: levPos, gy: YB, n: 5, colors: ['#8e8a80', '#6d6a62', '#a39f95'], reach: 0.9});
-  // a partner steadies the block from the other side
-  person({...CAP, ...W2, seed: 802, action: 'push'}, [GAP[0] + (LEV.c + 0.5) * BL + 1.35, YB, 56.9]).state.target = levPos;
-  // the tripod hoist lowers a block to the lawn; one man pays out the rope
-  const AP = V3(24.4, 9.6, 61.0);
-  { const legs = [[22.2, 0, 63.4], [26.6, 0, 63.4], [24.4, 0, 59.6]];
-    for (const f of legs) { const a = V3(...f), d = AP.clone().sub(a), L = d.length(); const m = M(C(0.11, 0.13, L, 8), BAMBOO, [0, 0, 0], [0, 0, 0], {hull: 0.02, edges: false});
-      m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); root.add(m); }
-    root.add(M(new THREE.TorusGeometry(0.22, 0.06, 6, 14), MAT.iron, [AP.x, AP.y - 0.3, AP.z], [0, Math.PI / 2, 0], false)); }
-  const hb = M(B(BL - 0.025, BH - 0.02, BD), BLOCKM, [0, 0, 0], [0, 0, 0], {hull: 0.01, lw: 1.0}); root.add(hb);
-  const sling = M(C(0.025, 0.025, 1, 6), toon('#b89a6a'), [0, 0, 0], [0, 0, 0], false); root.add(sling);
-  const hy = (t) => 0.15 + 5.15 * (1 - ease(ramp(t, S[2].start - 1.5, S[2].start + 3.8)));
-  anim.push((t) => { const y = hy(t), sw = Math.sin(t * 1.3) * 0.04 * (y > 0.16 ? 1 : 0); hb.position.set(AP.x + sw, y, AP.z); hb.rotation.y = Math.sin(t * 0.9) * 0.08 * (y > 0.16 ? 1 : 0);
-    const top = y + 0.15, L = AP.y - 0.3 - top; sling.scale.set(1, L, 1); sling.position.set(AP.x + sw * 0.5, top + L / 2, AP.z); });
-  const puller = person({...CAP, ...W3, seed: 803, action: 'haul'}, [27.0, 0, 65.6]);
-  puller.state.target = AP; fx.rope(puller, AP.clone().add(V3(0, -0.3, 0)), {hand: 1});
-  const guideH = person({...PECI, ...W4, seed: 804, action: 'guide'}, [22.8, 0, 62.4]); guideH.state.target = hb.position;
-  // the foreman writes each stone's code
-  person({hat: 'helmet', hatColor: '#f2f2ea', jacket: '#e9e4d8', jacket2: '#c9c2b2', seed: 805, glasses: true, action: 'write', prop: 'clipboard', tie: '#2f4f7a'}, [6.4, 0, 63.6]).state.target = V3(4, 0.5, 62);
-  // two men carry a stone on a bamboo pole to the rows on the lawn
-  { const a = person({...CAP, ...W5, seed: 806, action: 'shoulder'}, [0, 0, 65.0]), b = person({...PECI, ...W1, seed: 807, action: 'shoulder'}, [0, 0, 65.0]);
-    const fa = shuttle(a, [32.4, 66.5], [44.4, 66.5], 0.9, 0.3, {pause: 1.2}), fb = shuttle(b, [30.0, 66.5], [42.0, 66.5], 0.9, 0.3, {pause: 1.2});
-    const pole = M(C(0.06, 0.06, 1, 8), BAMBOO, [0, 0, 0], [0, 0, Math.PI / 2], false); root.add(pole);
-    const pb = M(B(BL - 0.03, BH - 0.02, BD - 0.04), BLOCKM, [0, 0, 0], [0, 0, 0], {hull: 0.01, lw: 1.0}); root.add(pb);
-    const ropeM = M(C(0.02, 0.02, 0.5, 6), toon('#b89a6a'), [0, 0, 0], [0, 0, 0], false); root.add(ropeM);
-    anim.push((t) => { const A1 = fa(t), B1 = fb(t); const y = 1.62 + Math.abs(Math.sin(t * 6.5 + a.ph)) * 0.03 * a.state.walking;
-      pole.position.set((A1.x + B1.x) / 2, y, 66.5); pole.scale.set(1, Math.abs(A1.x - B1.x) + 0.6, 1);
-      pb.position.set((A1.x + B1.x) / 2, y - 0.95, 66.5); ropeM.position.set((A1.x + B1.x) / 2, y - 0.55, 66.5); }); }
-  // a ladder up to the gallery, and a worker on the gallery floor lifting slabs out of the pit
-  { const l = ladder(5.4, 3); l.position.set(6.8, 0, 59.6); l.rotation.x = -0.25; root.add(l); }
-  person({...CAP, ...W2, seed: 808, action: 'scoop', prop: 'shovel'}, [13.8, 3.0, 55.2]).state.target = V3(17.5, 3.4, 54.6);
-  person({...PECI, ...W3, seed: 809, action: 'headLoad', prop: 'basket'}, [18.2, 3.0, 55.4]);
-  { const bk = M(C(0.32, 0.25, 0.32, 12), MAT.burlap, [17.4, 3.16, 54.4], [0, 0, 0], {hull: 0.01, edges: false}); root.add(bk); }
-  return {scene, root, sky, key, hemi, anim, chars, A, post: [fx.update]};
+  const post = [fx.update];
+  const SC = buildScenes({root, anim, person, fx, shuttle, V3, GAP, PIT, post, mats: {STONE, STONE_FLOOR, BLOCKM, EARTH, RELIEF, BAMBOO, MOSSY, CLEAN, CONCRETE, BITUMEN}});
+  // moods: rain over the hill (sentence 3), the sunrise at the end; the sun races across the sky while the ten years pass
+  const mood = (t) => ({storm: SC.rainK(t), dawn: ramp(t, S[23].start - 0.9, S[23].start + 0.5) * (1 - ramp(t, S[24].start - 0.5, S[24].start + 1.0))});
+  const sunDir = (t) => { const m = mood(t); if (m.dawn > 0.01) { const k = m.dawn; return [-60 + (-35) * k, 95 - 75 * k, 55 - 10 * k]; }
+    const a = ramp(t, S[20].start - 0.3, S[20].end), k = a * (1 - ramp(t, S[20].end, S[20].end + 1.2)); if (a > 0 && a < 1) { const ang = Math.PI * 0.15 + a * Math.PI * 0.7; return [-95 * Math.cos(ang) * 1.0, 30 + 75 * Math.sin(ang), 55]; } return [-60, 95, 55]; };
+  return {scene, root, sky, key, hemi, anim, chars, A, post, mood, sunDir, DAWN};
 }
 
 // ---------- camera plan ----------
@@ -382,12 +328,40 @@ export function shotPlan() {
   const mv = (a, b) => Math.min(2.4, Math.max(1.2, 0.9 + V(a).distanceTo(V(b)) / 28));
   const chain = (keys, holds) => { for (const [dep, p, l, r = 0, fixed] of holds) { const pv = keys[keys.length - 1], from = pv.t + (pv.h || 0);
     const t = from + (fixed ?? mv(pv.p, p)); keys.push({t, h: Math.max(0, dep - t), p, l, r}); } return keys; };
+  const FIN = 4.4;
   const shots = [
-    {loc: 0, keys: chain([{t: T[0], h: 1.3, p: [-52, 27, 140], l: [0, 13, 0], r: 0.01}], [   // the temple on its hill, Merapi behind
-      [st(1) - 0.4, [13.8, 6.9, 64.6], [14.0, 4.6, 57.8], 0, 4.6],                              // the works: block by block
-      [st(2) - 0.4, [13.2, 6.3, 62.6], [12.4, 5.0, 57.9]],                                      // the crowbar: the top stone comes loose
-      [wordTime(2, 'di atas') - 0.7, [24.4, 3.2, 71.0], [24.4, 2.8, 61.2]],                    // dry-laid stones, no mortar
-      [99, [11.0, 9.8, 61.8], [14.2, 3.2, 54.6]],                                              // under the stones: the hill
+    {loc: 0, keys: chain([{t: T[0], h: 1.3, p: [-52, 27, 140], l: [0, 13, 0], r: 0.01}], [
+      [st(1) - 0.4, [13.8, 6.9, 64.6], [14.0, 4.6, 57.8], 0, 4.6],                // 0 the works begin: stones come off the wall
+      [st(2) - 0.4, [13.2, 6.3, 62.6], [12.4, 5.0, 57.9]],                        // 1 a crowbar levers the top stone loose
+      [st(3) - 0.4, [24.4, 3.2, 71.0], [24.4, 2.8, 61.2]],                        // 2 dry-laid andesite, a stone lowered by the bamboo derrick
+      [st(4) - 0.4, [9.5, 7.4, 63.0], [10.0, 5.0, 55.2]],                         // 3 rain falls on the hill
+      [st(5) - 0.4, [33.4, 6.5, 56.6], [33.8, 6.3, 51.2]],                        // 4 the wall leans and bulges, cracks
+      [st(6) - 0.4, [31.4, 5.2, 57.0], [33.8, 9.2, 51.2]],                        // 5 stones fall: it could collapse
+      [st(7) - 0.4, [-38.0, 2.2, 77.0], [-38.0, 1.6, 70.0]],                      // 6 UNESCO and Prof. Soekmono over the plan
+      [st(8) - 0.4, [2.0, 15.5, 70.0], [3.0, 8.0, 50.0]],                       // 7 the decision: the square galleries come down
+      [st(9) - 0.4, [21.5, 2.4, 67.5], [24.4, 2.8, 61.0]],                        // 8 lowered by derrick and by hand
+      [st(10) - 0.4, [4.6, 1.9, 69.8], [4.6, 1.1, 66.0]],                         // 9 every stone gets a code
+      [st(11) - 0.4, [30.0, 30.0, 118.0], [48.0, 0.0, 88.0]],                     // 10 about a million stones
+      [st(12) - 0.4, [30.0, 1.9, 68.5], [44.0, 1.0, 76.0]],                       // 11 rows of stones in the yard
+      [st(13) - 0.4, [-9.0, 2.5, 78.0], [-9.0, 1.1, 68.0]],                       // 12 washing and brushing
+      [st(14) - 0.4, [-24.0, 1.9, 72.4], [-24.0, 1.1, 66.5]],                    // 13 a broken stone is glued
+      [st(15) - 0.4, [14.0, 9.2, 64.5], [14.0, 3.2, 55.0]],                       // 14 the hill is strengthened
+      [st(15) + 2.9, [14.0, 7.0, 62.5], [14.0, 3.6, 55.4]],                      // 15 concrete, waterproof sheet, drains
+      [st(16) - 0.4, [12.4, 5.6, 59.6], [13.0, 3.7, 55.4]],
+      [st(17) - 0.4, [14.0, 8.8, 66.0], [14.0, 7.0, 57.0]],                      // 16 rebuilding begins: derrick on the gallery
+      [st(18) - 0.4, [15.6, 6.2, 62.4], [14.6, 5.6, 58.6]],                      // 17 stone by stone, like a giant puzzle
+      [st(19) - 0.4, [38.0, 1.9, 70.6], [38.0, 1.5, 64.6]],                      // 18 relief panels must meet exactly
+      [st(19) + 2.4, [-20.0, 2.3, 91.0], [-20.0, 1.5, 82.0]],                    // 19 the Buddha statues
+      [st(20) - 0.4, [-14.0, 5.4, 69.0], [-18.0, 7.4, 58.6]],
+      [st(21) - 0.4, [44.0, 22.0, 138.0], [0.0, 14.0, 40.0]],                    // 20 ten years: the sun races across
+      [st(21) + 3.2, [0.0, 2.3, 89.0], [0.0, 2.8, 72.0]],                        // 21 the inauguration
+      [st(22) - 0.4, [16.0, 3.4, 86.0], [0.0, 2.2, 74.0]],
+      [st(23) - 0.4, [-30.0, 2.3, 83.5], [-30.0, 1.8, 72.0]],                    // 22 World Heritage plaque
+      [st(23) + 3.2, [17.0, 27.6, 14.0], [-22.0, 25.0, -14.0]],                  // 23 sunrise above the mist
+      [st(24) - 0.4, [24.0, 31.5, 22.0], [-16.0, 27.0, -14.0]],
+      [st(24) + 2.6, [0.0, 1.8, 83.0], [0.0, 1.7, 74.0]],                        // 24 the workers
+      [T[1] - FIN, [0.0, 1.8, 83.0], [0.0, 1.7, 74.0]],
+      [99, [0.0, 52.0, 168.0], [0.0, 12.0, 0.0], 0, FIN],
     ])},
   ];
   return shots.map((s) => {

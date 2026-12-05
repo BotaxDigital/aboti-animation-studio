@@ -1,6 +1,6 @@
-# Narasi Borobudur — sekitar 2 menit (untuk ElevenLabs)
+# Narasi Borobudur untuk ElevenLabs
 
-Salin semua kalimat di bawah ke ElevenLabs, satu kalimat per baris.
+Tempel teks di bawah ini apa adanya ke ElevenLabs.
 
 ```
 Tahun sembilan belas tujuh puluh tiga, para pekerja mulai membongkar Borobudur, candi Buddha terbesar di dunia, batu demi batu.
@@ -8,6 +8,7 @@ Kenapa candi berusia lebih dari seribu dua ratus tahun ini harus dibongkar?
 Borobudur dibangun dari batu andesit yang disusun tanpa semen, di atas sebuah bukit.
 Selama berabad-abad, air hujan merembes ke dalam bukit itu.
 Dinding galeri miring dan menggembung, lantainya melesak, dan relief-reliefnya mulai rusak.
+Kalau dibiarkan, candi sebesar ini bisa runtuh.
 Indonesia dan UNESCO lalu memulai pemugaran besar, dipimpin Profesor Soekmono.
 Keputusannya berani: membongkar seluruh tingkat bujur sangkar candi.
 Batu-batu diturunkan satu per satu, dengan derek dan tangan para pekerja.

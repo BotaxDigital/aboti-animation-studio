@@ -172,12 +172,12 @@ function Scene({t}) {
     camera.fov = fov; camera.near = 0.25; camera.far = 1800; camera.updateProjectionMatrix();
     // per-location look
     let L = LOOK[s.loc]; let envI = 0.9;
-    if (s.loc === 1) { // blend toward the 1915 storm look
-      const k = stormK(t); const c = (a, b) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
-      L = {key: c(L.key, STORM.key), ki: L.ki + (STORM.ki - L.ki) * k, sky: c(L.sky, STORM.sky), skyBot: c(L.skyBot, STORM.skyBot), fog: c(L.fog, STORM.fog),
-        hemiS: c(L.hemiS, STORM.hemiS), hemiG: c(L.hemiG, STORM.hemiG), hi: L.hi + (STORM.hi - L.hi) * k, near: L.near + (STORM.near - L.near) * k, far: L.far + (STORM.far - L.far) * k};
-      envI = 0.9 - 0.5 * k;
-    }
+    const blend = (L0, L1, k) => { const c = (x, y) => '#' + new THREE.Color(x).lerp(new THREE.Color(y), k).getHexString();
+      return {key: c(L0.key, L1.key), ki: L0.ki + (L1.ki - L0.ki) * k, sky: c(L0.sky, L1.sky), skyBot: c(L0.skyBot, L1.skyBot), fog: c(L0.fog, L1.fog),
+        hemiS: c(L0.hemiS, L1.hemiS), hemiG: c(L0.hemiG, L1.hemiG), hi: L0.hi + (L1.hi - L0.hi) * k, near: L0.near + (L1.near - L0.near) * k, far: L0.far + (L1.far - L0.far) * k}; };
+    const mood = W.mood ? W.mood(t) : {storm: 0, dawn: 0};
+    if (mood.storm > 0.001) { L = blend(L, STORM, mood.storm); envI = 0.9 - 0.45 * mood.storm; }
+    if (mood.dawn > 0.001) { L = blend(L, W.DAWN, mood.dawn); envI = envI - 0.3 * mood.dawn; }
     W.scene.environment = post.envs[s.loc]; W.scene.environmentIntensity = envI;
     W.scene.fog.color.set(L.fog); W.scene.fog.near = L.near; W.scene.fog.far = L.far;
     W.sky.material.uniforms.top.value.set(L.sky); W.sky.material.uniforms.bot.value.set(L.skyBot);
@@ -192,7 +192,8 @@ function Scene({t}) {
     const C0 = [snap(l.x), snap(l.y - 2), snap(l.z)];
     const SC = W.key.shadow.camera; if (SC.right !== ext) { SC.left = SC.bottom = -ext; SC.right = SC.top = ext; SC.updateProjectionMatrix(); }
     W.key.target.position.set(C0[0], C0[1], C0[2]);
-    W.key.position.set(C0[0] - 60, C0[1] + 95, C0[2] + 55);
+    const sd = W.sunDir ? W.sunDir(t) : [-60, 95, 55];
+    W.key.position.set(C0[0] + sd[0], C0[1] + sd[1], C0[2] + sd[2]);
     W.key.target.updateMatrixWorld();
     for (const fn of W.anim) fn(t, camera.position);
     for (const c of W.chars) c.update(t, camera.position);
