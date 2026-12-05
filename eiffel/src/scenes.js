@@ -57,7 +57,8 @@ export function buildScenes(X) {
       c.root.position.set(x, y, z); c.state.walking = walking; c.state.workK = walking ? 1 : 0;
       c.state.target = V3(x + dir * 5, y, z);
       const dumpK = (u >= T1 + up && u < T1 + up + T2) ? Math.sin(Math.min(1, (u - T1 - up) / T2) * Math.PI) : 0;   // tip the barrow forward over the heap
-      pv.position.set(x + dir * 1.8, y + 0.02, z); pv.rotation.set(0, dir > 0 ? 0 : Math.PI, dir > 0 ? a : -a - 0); pv.rotation.z = (dir > 0 ? a : -a) - dumpK * 0.7;
+      const xw = x + dir * 1.8, yw = rampY(xw), sa = Math.atan((rampY(xw + 0.4) - rampY(xw - 0.4)) / 0.8);   // the wheel rides on the ramp surface itself
+      pv.position.set(xw, yw + 0.03, z); pv.rotation.set(0, dir > 0 ? 0 : Math.PI, 0); pv.rotation.z = (dir > 0 ? sa : -sa) - dumpK * 0.7;
       fill.visible = full && !(dumpK > 0.55);
     });
     return c; };
@@ -77,7 +78,7 @@ export function buildScenes(X) {
     for (const [dx, dz, s] of [[-2.0, -1.4, 1.5], [-9.2, 3.8, 1.1], [1.0, 3.6, 0.9], [-6.0, -3.0, 1.2]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(s, 24), pud); m.rotation.x = -Math.PI / 2; m.position.set(P.x + dx, FL + 0.035, P.z + dz); m.scale.set(1.5, 1, 1); root.add(m); }
     const r = rng(9); for (let i = 0; i < 50; i++) { const s = 0.04 + r() * 0.12; const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), toon(['#8c7a64', '#a89880', '#6f6252', '#b3a68e'][i % 4], {rough: 0.95})); rk.position.set(P.x - 9 + r() * 17, FL + s * 0.4, P.z - 6 + r() * 12); rk.rotation.set(r() * 3, r() * 3, 0); rk.scale.y = 0.6; rk.castShadow = true; root.add(rk); }
     const ld = new THREE.Group(); for (const z of [-0.22, 0.22]) ld.add(M(B(0.06, 4.9, 0.06), mats.TIMBER, [0, 2.45, z], [0, 0, 0], {hull: 0.008, edges: false})); for (let k = 0; k < 14; k++) ld.add(M(B(0.05, 0.05, 0.46), mats.TIMBER, [0, 0.3 + k * 0.34, 0], [0, 0, 0], {hull: 0, edges: false}));
-    ld.position.set(P.x - P.w / 2 + 0.75, FL, P.z - 1.0); ld.rotation.z = -0.2; root.add(ld);
+    ld.position.set(P.x - P.w / 2 + 0.9, FL, P.z - 1.0); ld.rotation.z = 0.2; root.add(ld);
     for (const [dx, dz, a] of [[-3.0, -2.2, 0.4], [-7.5, -3.6, 2.0]]) { const b = M(C(0.18, 0.14, 0.32, 10), mats.IRON2, [P.x + dx, FL + 0.16, P.z + dz], [0, 0, 0], {hull: 0.01, edges: false}); root.add(b); }
     for (let i = 0; i < 3; i++) root.add(M(B(2.6, 0.06, 0.26), mats.PLANK, [P.x - 7.6 + i * 0.1, FL + 0.05 + i * 0.07, P.z - 4.8 + i * 0.28], [0, 0.05 * i, 0], {hull: 0.006, edges: false})); }
   // barrels, planks and a handcart near the works
