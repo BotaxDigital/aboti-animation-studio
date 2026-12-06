@@ -1,0 +1,29 @@
+{
+ "total": 22.31,
+ "sentences": [
+  {
+   "i": 0,
+   "text": "Sekitar empat ribu lima ratus tahun lalu, ribuan pekerja membangun Piramida Agung Giza.",
+   "start": 0.0,
+   "end": 5.072
+  },
+  {
+   "i": 1,
+   "text": "Balok batu kapur seberat dua setengah ton dipahat di tambang, dengan pahat tembaga.",
+   "start": 5.672,
+   "end": 10.458
+  },
+  {
+   "i": 2,
+   "text": "Lalu balok itu ditarik di atas kereta luncur kayu oleh puluhan orang.",
+   "start": 11.058,
+   "end": 14.874
+  },
+  {
+   "i": 3,
+   "text": "Satu pekerja menuangkan air ke pasir di depannya, supaya kereta luncur meluncur lebih ringan.",
+   "start": 15.474,
+   "end": 20.71
+  }
+ ]
+}
