@@ -78,8 +78,7 @@ function skyDome2() {
         vec3 d = normalize(vP); float k = smoothstep(-0.02, 0.62, d.y);
         vec3 c = mix(bot, top, pow(k, 0.75));
         float sd = max(dot(d, normalize(sun)), 0.0);
-        c += vec3(1.0, 0.72, 0.4) * (pow(sd, 6.0) * 0.25 + pow(sd, 60.0) * 0.6);
-        c += vec3(1.0, 0.9, 0.7) * smoothstep(0.9993, 0.9998, sd) * 9.0;           // the sun itself: far above white, so it blooms
+        c += vec3(1.0, 0.72, 0.4) * (pow(sd, 6.0) * 0.2 + pow(sd, 24.0) * 0.3);
         vec2 q = d.xz / (d.y + 0.22) * 0.9 + vec2(uT * 0.004, 0.0);
         float cl = smoothstep(0.52, 0.8, fbm(q * 1.6) * 0.9 + fbm(q * 4.0) * 0.25) * smoothstep(0.02, 0.2, d.y);
         vec3 cc = mix(vec3(0.82, 0.84, 0.9), vec3(1.0, 0.86, 0.66), pow(sd, 3.0) + 0.25);
