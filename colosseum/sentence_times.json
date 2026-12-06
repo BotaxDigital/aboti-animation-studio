@@ -1,0 +1,29 @@
+{
+ "total": 20.047,
+ "sentences": [
+  {
+   "i": 0,
+   "text": "Hampir dua ribu tahun lalu, Roma membangun Colosseum.",
+   "start": 0.0,
+   "end": 3.602
+  },
+  {
+   "i": 1,
+   "text": "Balok travertin diangkat dengan derek roda injak, digerakkan para pekerja yang berjalan di dalamnya.",
+   "start": 4.152,
+   "end": 10.789
+  },
+  {
+   "i": 2,
+   "text": "Setiap balok dikunci klem besi di sambungannya.",
+   "start": 11.339,
+   "end": 14.497
+  },
+  {
+   "i": 3,
+   "text": "Hanya delapan tahun, dan arena lima puluh ribu penonton pun berdiri.",
+   "start": 15.047,
+   "end": 19.447
+  }
+ ]
+}
