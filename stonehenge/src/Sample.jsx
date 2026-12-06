@@ -59,11 +59,11 @@ const Finish = {
         for (int i = 0; i < 20; i++) { float a = float(i) * 2.39996; float r = 0.25 + 0.75 * sqrt(float(i) / 20.0); vec2 o = vec2(cos(a), sin(a)) * r * 46.0 * texel; Lb += min(dot(texture2D(tDiffuse, vUv + o).rgb, vec3(0.299, 0.587, 0.114)), 3.0); }
         Lb = max(Lb / 20.0, 0.015);
         float Lc = pow(Lb / 0.30, 0.66) * 0.30; float det = pow(clamp(L0 / Lb, 0.05, 4.0), 1.22);
-        col.rgb *= clamp(Lc * det / max(L0, 1e-4), 0.25, 3.2); }
+        col.rgb *= mix(clamp(Lc * det / max(L0, 1e-4), 0.25, 3.2), 1.0, smoothstep(1.5, 4.0, L0)); }
       vec2 d = dir * vec2(1.0, 1.35);
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-      col.rgb = mix(vec3(l), col.rgb, 1.12 + 0.34 * smoothstep(0.1, 0.5, l));                     // rich, clear colour
+      col.rgb = mix(vec3(l), col.rgb, 1.04 + 0.2 * smoothstep(0.1, 0.5, l));                     // rich, clear colour
       col.rgb = (col.rgb - 0.5) * 1.06 + 0.5;                    // local tone mapping already carries the contrast
       col.rgb *= mix(vec3(1.0, 1.0, 1.0), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,

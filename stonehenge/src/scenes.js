@@ -10,8 +10,8 @@ export function buildScenes(X) {
   const {root, anim, person, fx, V3, mats, gy, A} = X;
   const st = (i) => S[i].start, en = (i) => S[i].end;
   const TUNIC = [['#8a6a46', '#6e5238'], ['#7b8a52', '#5f6c3e'], ['#a0794a', '#80603a'], ['#6e7d8a', '#55626d'], ['#9a5a3c', '#7a4730'], ['#b09a6a', '#8c7a50']];
-  const HAIR = ['#2e2018', '#4a3020', '#6a4a2c', '#1e1a18', '#7a5a34', '#a08a5a'];
-  const folk = (i, o = {}) => ({jacket: TUNIC[i % 6][0], jacket2: TUNIC[i % 6][1], trousers: ['#5a4634', '#4a3e30', '#6a5640'][i % 3], hat: 'none', hair: HAIR[i % 6], beard: i % 3 === 1 ? HAIR[i % 6] : undefined, vest: i % 2 ? '#6b5a3c' : null, skin: ['#e2b08a', '#d29a74', '#c08560', '#e8bd98'][i % 4], seed: 200 + i, sleeves: 'rolled', ...o});
+  const HAIR = ['#4a3020', '#6a4a2c', '#8a6a3c', '#3a2a1e', '#a07a44', '#b49a68'];
+  const folk = (i, o = {}) => ({jacket: TUNIC[i % 6][0], jacket2: TUNIC[i % 6][1], trousers: ['#5a4634', '#4a3e30', '#6a5640'][i % 3], hat: 'none', hair: HAIR[i % 6], beard: i % 6 === 1 ? '#6a4a2c' : undefined, vest: i % 2 ? '#6b5a3c' : null, skin: ['#e2b08a', '#d29a74', '#c08560', '#e8bd98'][i % 4], seed: 200 + i, sleeves: 'rolled', ...o});
   const worker = (i, pos, action, target, tool, o) => { const c = person(folk(i, o), [pos[0], 0, pos[1]]); c.state.action = action; c.state.target = target; if (tool) c.state.tool = tool; return c; };
   const T3 = (x, z, y = 1) => V3(x, gy(x, z) + y, z);
   const wood = mats.BARK2;
@@ -30,8 +30,8 @@ export function buildScenes(X) {
   // ===== 0: stone hole, digging with antler picks, baskets of chalk =====
   { const H = HOLES[0], hx = H[0], hz = H[1], hy = gy(hx, hz);
     // chalk rubble rim and the spoil heap
-    const chalk = toon('#e3dcc8', {rough: 1}); const rim = new THREE.Mesh(new THREE.RingGeometry(H[2] * 0.95, H[2] * 1.9, 24), chalk); rim.rotation.x = -Math.PI / 2; rim.position.set(hx, hy + 0.06, hz); rim.receiveShadow = true; root.add(rim);
-    const dark = new THREE.Mesh(new THREE.CircleGeometry(H[2] * 0.9, 20), toon('#5a5040', {rough: 1})); dark.rotation.x = -Math.PI / 2; dark.position.set(hx, hy - H[3] + 0.03, hz); root.add(dark);
+    const chalk = toon('#bdb59f', {rough: 1}); const rim = new THREE.Mesh(new THREE.RingGeometry(H[2] * 0.95, H[2] * 1.6, 24), chalk); rim.rotation.x = -Math.PI / 2; rim.position.set(hx, hy + 0.06, hz); rim.receiveShadow = true; root.add(rim);
+    const dark = new THREE.Mesh(new THREE.CircleGeometry(H[2] * 0.9, 20), toon('#3a3226', {rough: 1})); dark.rotation.x = -Math.PI / 2; dark.position.set(hx, hy - H[3] + 0.03, hz); root.add(dark);
     const hx2 = hx + 5.2, hz2 = hz + 3.4; const mound = M(new THREE.SphereGeometry(2.3, 16, 10), chalk, [hx2, gy(hx2, hz2) - 0.5, hz2], [0, 0, 0], {hull: 0, edges: false}); mound.scale.set(1.5, 0.75, 1.2); mound.castShadow = mound.receiveShadow = true; root.add(mound);
     { const r = rng(88), im = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color: '#cfc7b2', roughness: 0.95, flatShading: true}), 120), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = V3(0, 0, 0), s = V3(1, 1, 1);
       for (let i = 0; i < 120; i++) { const a = r() * 6.28, d = r() * 3.4; const x = hx2 + Math.cos(a) * d * 1.3, z = hz2 + Math.sin(a) * d; const sz = 0.05 + r() * 0.14; p.set(x, gy(x, z) + 0.05 + Math.max(0, 1.6 - d) * 0.3, z); e.set(r() * 3, r() * 3, r() * 3); q.setFromEuler(e); s.set(sz, sz * 0.7, sz); im.setMatrixAt(i, m4.compose(p, q, s)); }
@@ -121,8 +121,8 @@ export function buildScenes(X) {
       [12.1, [11.5, 1.2, -11.5], [19, 1.2, -16.4]],
       [14.5, [-6, 1.7, 12.5], [-12.6, 2.4, 4], 0, 1.3],
       [16.6, [-22, 1.8, 10.5], [-13.5, 3.4, 4]],
-      [18.2, [16.5, 0.9, -11], [-3, 3.6, 12.5], 0, 1.3],
-      [S[S.length - 1].end + 1.0, [14, 10, -30], [-3, 2.8, 6], 0, 2.5],
+      [18.2, [15.5, 1.0, -9.5], [8, 2.6, -5.5], 0, 1.3],
+      [S[S.length - 1].end + 1.0, [12, 9, -30], [0, 2.8, 2], 0, 2.5],
     ]);
   }
 }

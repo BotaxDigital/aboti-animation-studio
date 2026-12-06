@@ -78,8 +78,8 @@ function skyDome2() {
         vec3 d = normalize(vP); float k = smoothstep(-0.02, 0.62, d.y);
         vec3 c = mix(bot, top, pow(k, 0.75));
         float sd = max(dot(d, normalize(sun)), 0.0);
-        c += vec3(1.0, 0.72, 0.4) * (pow(sd, 6.0) * 0.35 + pow(sd, 40.0) * 0.8);
-        c += vec3(1.0, 0.9, 0.7) * smoothstep(0.9992, 0.99975, sd) * 18.0;           // the sun itself: far above white, so it blooms
+        c += vec3(1.0, 0.72, 0.4) * (pow(sd, 6.0) * 0.25 + pow(sd, 60.0) * 0.6);
+        c += vec3(1.0, 0.9, 0.7) * smoothstep(0.9993, 0.9998, sd) * 9.0;           // the sun itself: far above white, so it blooms
         vec2 q = d.xz / (d.y + 0.22) * 0.9 + vec2(uT * 0.004, 0.0);
         float cl = smoothstep(0.52, 0.8, fbm(q * 1.6) * 0.9 + fbm(q * 4.0) * 0.25) * smoothstep(0.02, 0.2, d.y);
         vec3 cc = mix(vec3(0.82, 0.84, 0.9), vec3(1.0, 0.86, 0.66), pow(sd, 3.0) + 0.25);
@@ -92,9 +92,9 @@ function skyDome2() {
 
 // ---------- meadow: instanced grass tufts (blades with a dark root and a bright tip) and wildflowers ----------
 function tuftGeo(blades, seed) {
-  const r = rng(seed), pos = [], nor = [], colr = [], idx = []; const root = col('#2c4519'), tip = col('#a3c050');
+  const r = rng(seed), pos = [], nor = [], colr = [], idx = []; const root = col('#27401a'), tip = col('#86a346');
   for (let b = 0; b < blades; b++) {
-    const a = r() * 6.28, lean = 0.12 + r() * 0.38, hgt = 0.35 + r() * 0.5, w = 0.014 + r() * 0.012, ox = (r() - 0.5) * 0.34, oz = (r() - 0.5) * 0.34, dx = Math.cos(a), dz = Math.sin(a);
+    const a = r() * 6.28, lean = 0.12 + r() * 0.38, hgt = 0.26 + r() * 0.34, w = 0.014 + r() * 0.012, ox = (r() - 0.5) * 0.34, oz = (r() - 0.5) * 0.34, dx = Math.cos(a), dz = Math.sin(a);
     const base = pos.length / 3; const SEG = 4;
     for (let s = 0; s <= SEG; s++) { const u = s / SEG, cx = ox + dx * lean * u * u * 0.7, cz = oz + dz * lean * u * u * 0.7, y = hgt * u, ww = w * (1 - u * 0.92);
       for (const sd of [-1, 1]) { pos.push(cx - dz * ww * sd, y, cz + dx * ww * sd); nor.push(dx * 0.35, 1, dz * 0.35); const c = root.clone().lerp(tip, Math.pow(u, 0.8) * (0.75 + r() * 0.25)); colr.push(c.r, c.g, c.b); } }
@@ -133,7 +133,7 @@ export function buildWorld() {
 
   // terrain: three nested patches (fine around the site, coarse far away); stone holes are cut into the height field itself
   { const hole = (x, z) => { let d = 0; for (const [hx, hz, R, D] of HOLES) { const q = Math.hypot(x - hx, z - hz); d += D * (1 - sm(R * 0.85, R * 1.5, q)); } return d; };
-    const c1 = col('#7a9a45'), c2 = col('#5d7e32'), c3 = col('#b5b07c'), cc = new THREE.Color();
+    const c1 = col('#6a8740'), c2 = col('#526e2e'), c3 = col('#b0a97c'), cc = new THREE.Color();
     const patch = (size, N, dy, po) => { const geo = new THREE.PlaneGeometry(size, size, N, N); geo.rotateX(-Math.PI / 2); const pa = geo.attributes.position, cs = new Float32Array(pa.count * 3);
       for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); pa.setY(i, gy(x, z) - hole(x, z) + dy);
         const nz = Math.sin(x * 0.045) * Math.cos(z * 0.05) + Math.sin(x * 0.13 + z * 0.09) * 0.5, ch = Math.max(0, Math.sin(x * 0.021 + 2) * Math.sin(z * 0.027 + 1) - 0.55) * 2.2, hd = hole(x, z);
@@ -152,12 +152,12 @@ export function buildWorld() {
     const pts = trackPts; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if ((x <= a[0] && x >= b[0])) return a[1] + (b[1] - a[1]) * (a[0] - x) / (a[0] - b[0]); } return -17; };
 
   // meadow
-  const KEEP = [[10.5, 10.1, 3.6], [-14, 4, 4.2]];   // work zones kept short-cut
-  const clear = (x, z) => { for (const [cx, cz, rr] of KEEP) if (Math.hypot(x - cx, z - cz) < rr) return true; const tz = A.trackAt(x); if (x < 42 && x > -38 && Math.abs(z - tz) < 2.3) return true; return false; };
+  const KEEP = [[10.5, 10.1, 6.5], [-14, 4, 5.5], [8, 2, 3]];   // work zones kept short-cut
+  const clear = (x, z) => { for (const [cx, cz, rr] of KEEP) if (Math.hypot(x - cx, z - cz) < rr) return true; const tz = A.trackAt(x); if (x < 42 && x > -38 && Math.abs(z - tz) < 2.9) return true; if (x > -24 && x < 26 && Math.abs(z - tz - 1.2) < 6 ) return true; return false; };
   const scatterTufts = (geo, area, n, seed, scale, trim) => { const r = rng(seed), [x0, x1, z0, z1] = area; const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.85, side: THREE.DoubleSide}); windify(mat, 'grass');
     const im = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), cl = new THREE.Color(); let c = 0;
     for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (clear(x, z) || (trim && trim(x, z))) continue; const s = scale * (0.7 + r() * 0.7); p.set(x, gy(x, z) - 0.02, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.8 + r() * 0.6), s);
-      im.setMatrixAt(c, m4.compose(p, q, sc)); const v = 0.8 + r() * 0.4; im.setColorAt(c, cl.setRGB(v * (0.92 + r() * 0.2), v, v * (0.8 + r() * 0.3))); c++; }
+      im.setMatrixAt(c, m4.compose(p, q, sc)); const v = 0.66 + r() * 0.34; im.setColorAt(c, cl.setRGB(v * (0.95 + r() * 0.15), v, v * (0.85 + r() * 0.3))); c++; }
     im.count = c; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im; };
   const tg1 = tuftGeo(12, 31), tg2 = tuftGeo(9, 32);
   scatterTufts(tg1, [-40, 40, -40, 40], 92000, 41, 1.0);
