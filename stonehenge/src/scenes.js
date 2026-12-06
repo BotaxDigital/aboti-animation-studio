@@ -27,6 +27,8 @@ export function buildScenes(X) {
   const log = (len, r) => M(C(r, r, len, 10), wood, [0, 0, 0], [Math.PI / 2, 0, 0], {hull: 0, edges: false});
   const walkAlong = (c, fn, spd = 0.7) => anim.push((t) => { const [x, z] = fn(t), [x2, z2] = fn(t + 0.05); c.root.position.set(x, gy(x, z), z); c.state.walking = spd; c.state.target = V3(x + (x2 - x) * 40, 1, z + (z2 - z) * 40); });
 
+  const gate = (n0, c0, t0, t1) => { const objs = [...chars0().slice(c0), ...root.children.slice(n0)].map((o) => (o.root || o)); anim.push((t) => { const v = t > t0 && t < t1; objs.forEach((o) => { o.visible = v; }); }); };
+  const chars0 = () => X.chars; let n0 = root.children.length, c0 = X.chars.length;
   // ===== 0: stone hole, digging with antler picks, baskets of chalk =====
   { const H = HOLES[0], hx = H[0], hz = H[1], hy = gy(hx, hz);
     // chalk rubble rim and the spoil heap
@@ -53,6 +55,7 @@ export function buildScenes(X) {
     // a round thatched hut on the downs behind
     { const g = new THREE.Group(), hx0 = -24, hz0 = -34; g.position.set(hx0, gy(hx0, hz0), hz0); g.add(M(C(3.2, 3.4, 2.0, 18), toon('#8a7050', {rough: 1}), [0, 1, 0], [0, 0, 0], {hull: 0, edges: false})); g.add(M(new THREE.ConeGeometry(4.2, 3.6, 18), toon('#a89058', {rough: 1}), [0, 3.7, 0], [0, 0, 0], {hull: 0, edges: false})); g.add(M(B(1.0, 1.5, 0.2), toon('#2a2018'), [0, 0.8, 3.3], [0, 0, 0], {hull: 0, edges: false})); root.add(g); } }
 
+  gate(n0, c0, -1, st(1) + 0.8); n0 = root.children.length; c0 = X.chars.length;
   // ===== 1: dragging a sarsen on a sledge over timber rollers =====
   { const ZT = (x) => A.trackAt(x), XS = (t) => 24 - 0.85 * Math.max(0, t - st(1)) + (t < st(1) ? 0.85 * 0 : 0);
     const g = new THREE.Group(); root.add(g); const rock = sarsen(4.6, 1.5, 2.0, 7); rock.position.y = 0.52; g.add(rock);
@@ -77,6 +80,7 @@ export function buildScenes(X) {
     const boss = worker(1, [XS(st(1)) - 2, ZT(20) - 3.4], 'explain', V3(0, 0, 0), 'pointer', {beard: '#cfc9bd', hair: '#cfc9bd', jacket: '#7b3a2c', jacket2: '#5e2b21'});
     anim.push((t) => { const x = XS(t) - 1.2, z = ZT(x) + 3.2; boss.root.position.set(x, gy(x, z), z); boss.state.walking = 0.45; boss.state.target = V3(x - 6, 1, z); }); }
 
+  gate(n0, c0, st(1) - 1, st(2) + 0.4); n0 = root.children.length; c0 = X.chars.length;
   // ===== 2: raising the stone with ropes, levers and an A-frame =====
   const P = HOLES[1], PX = P[0], PZ = P[1], PY = gy(PX, PZ), SL = UPH;
   const tipAt = (th) => V3(PX + 0.6 * (1 - ramp(th, 0.9, 1.5)) + Math.cos(th) * SL, PY + 0.05 + Math.sin(th) * SL, PZ);
@@ -100,6 +104,7 @@ export function buildScenes(X) {
       anim.push((t) => { const th = thetaAt(t); c.root.position.set(PX + 1.4 + Math.cos(th) * 1.6, gy(PX + 2.6, PZ), PZ + s * 1.5); c.state.target = V3(PX - 6, 1, PZ + s * 1.5); }); }
     worker(1, [PX + 2.6, PZ + 4.4], 'explain', T3(PX, PZ, 2.2), 'pointer', {beard: '#cfc9bd', hair: '#cfc9bd', jacket: '#7b3a2c', jacket2: '#5e2b21'}); }
 
+  gate(n0, c0, st(2) - 1, st(3) - 0.6); n0 = root.children.length; c0 = X.chars.length;
   // ===== 3: the finished circle at sunrise =====
   { const grp = new THREE.Group(); root.add(grp); anim.push((t) => { grp.visible = t > st(3) - 0.6; });
     const up = (cx, cz, w, h, d, ry, seed, h0) => { const m = sarsen(w, h, d, seed); m.position.set(cx, gy(cx, cz) - BURY, cz); m.rotation.y = ry; grp.add(m); };

@@ -84,7 +84,7 @@ function skyDome2() {
         float cl = smoothstep(0.52, 0.8, fbm(q * 1.6) * 0.9 + fbm(q * 4.0) * 0.25) * smoothstep(0.02, 0.2, d.y);
         vec3 cc = mix(vec3(0.82, 0.84, 0.9), vec3(1.0, 0.86, 0.66), pow(sd, 3.0) + 0.25);
         c = mix(c, cc * (1.0 - 0.18 * cl), cl * 0.85);
-        gl_FragColor = vec4(c, 1.0);
+        c = min(c, vec3(3.0)); gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`});
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), mat); m.renderOrder = -10; m.frustumCulled = false; return m;
@@ -154,14 +154,15 @@ export function buildWorld() {
   // meadow
   const KEEP = [[10.5, 10.1, 6.5], [-14, 4, 5.5], [8, 2, 3]];   // work zones kept short-cut
   const clear = (x, z) => { for (const [cx, cz, rr] of KEEP) if (Math.hypot(x - cx, z - cz) < rr) return true; const tz = A.trackAt(x); if (x < 42 && x > -38 && Math.abs(z - tz) < 2.9) return true; if (x > -24 && x < 26 && Math.abs(z - tz - 1.2) < 6 ) return true; return false; };
-  const scatterTufts = (geo, area, n, seed, scale, trim) => { const r = rng(seed), [x0, x1, z0, z1] = area; const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.85, side: THREE.DoubleSide}); windify(mat, 'grass');
+  const scatterTufts = (geo, area, n, seed, scale, trim, only) => { const r = rng(seed), [x0, x1, z0, z1] = area; const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.85, side: THREE.DoubleSide}); windify(mat, 'grass');
     const im = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), cl = new THREE.Color(); let c = 0;
-    for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (clear(x, z) || (trim && trim(x, z))) continue; const s = scale * (0.7 + r() * 0.7); p.set(x, gy(x, z) - 0.02, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.8 + r() * 0.6), s);
+    for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (only ? !clear(x, z) : clear(x, z)) continue; if (trim && trim(x, z)) continue; const s = scale * (0.7 + r() * 0.7); p.set(x, gy(x, z) - 0.02, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.8 + r() * 0.6), s);
       im.setMatrixAt(c, m4.compose(p, q, sc)); const v = 0.66 + r() * 0.34; im.setColorAt(c, cl.setRGB(v * (0.95 + r() * 0.15), v, v * (0.85 + r() * 0.3))); c++; }
     im.count = c; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im; };
   const tg1 = tuftGeo(12, 31), tg2 = tuftGeo(9, 32);
   scatterTufts(tg1, [-40, 40, -40, 40], 92000, 41, 1.0);
   scatterTufts(tg2, [-110, 110, -110, 110], 42000, 42, 1.7, (x, z) => Math.abs(x) < 40 && Math.abs(z) < 40);
+  scatterTufts(tg1, [-40, 40, -40, 40], 60000, 43, 0.3, null, true);
   // wildflowers: stems and heads in drifts
   { const r = rng(51), n = 7000, heads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({roughness: 0.6}), n), stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.004, 0.006, 1, 5), new THREE.MeshStandardMaterial({color: '#4a6a2a', roughness: 0.9}), n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), cl = new THREE.Color(), pal = ['#f6f3ea', '#f6f3ea', '#f3c81f', '#f3c81f', '#a577d8', '#ec74a8', '#e96a30', '#7aa6ea'];
@@ -174,7 +175,7 @@ export function buildWorld() {
   // oaks near the site, framing the shots
   { const r = rng(62); for (const [x, z, s] of [[-34, 26, 1.7], [-44, -6, 1.5], [36, 30, 1.6], [42, -14, 1.8], [-8, -48, 1.6], [20, -46, 1.4], [52, 8, 1.3]]) leafy(root, anim, r, x, z, s); }
 
-  const SC = buildScenes({root, anim, person, fx, V3, mats, gy, A});
+  const SC = buildScenes({root, anim, person, fx, V3, mats, gy, A, chars});
   const post = [fx.update];
   return {scene, root, sky, key, hemi, anim, chars, A, post, mood: () => ({storm: 0, dawn: 0}), sunDir: () => [SUN.x * 100, SUN.y * 100, SUN.z * 100], DAWN: LOOK[0], SC};
 }
