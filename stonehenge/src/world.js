@@ -10,7 +10,7 @@ export const SHOT_T = [0, TOTAL];
 export const LOC = [0];
 export const SUN = new THREE.Vector3(-70, 36, 46).normalize();
 export const LOOK = [
-  {key: '#ffd8a4', ki: 5.4, sky: '#3f86d6', skyBot: '#f6dcb4', fog: '#ecd8ba', hemiS: '#c9dcf4', hemiG: '#7d8a48', hi: 1.25, near: 70, far: 1100},
+  {key: '#ffd8a4', ki: 5.4, sky: '#3f86d6', skyBot: '#f6dcb4', fog: '#ecd8ba', hemiS: '#c9dcf4', hemiG: '#7d8a48', hi: 1.7, near: 70, far: 1100},
 ];
 export const STORM = LOOK[0];
 export const WIND = {value: 0};
@@ -50,7 +50,7 @@ const initWorldMats = () => {
   mats.TRACK = (() => { const t = paintTex('#cfc6b0', {seed: 402, w: 512, h: 512, wear: 1, draw: (g, w, h) => { const r = rng(9);
     for (let i = 0; i < 4500; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '120,108,88' : '246,242,228'},${0.25 + r() * 0.4})`; g.beginPath(); g.arc(r() * w, r() * h, 0.8 + r() * 3, 0, 7); g.fill(); }
     for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(110,98,78,${0.2 + r() * 0.2})`; g.lineWidth = 3 + r() * 5; g.beginPath(); g.moveTo(0, r() * h); g.lineTo(w, r() * h); g.stroke(); } }});
-    return new THREE.MeshStandardMaterial({map: t.map || t, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2}); })();
+    return new THREE.MeshStandardMaterial({map: t.map || t, color: '#c4baa0', roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2}); })();
   mats.STONE = (() => { const t = painted('#8d8a80', 403, [1, 1], (g, w, h, r) => { // sarsen sandstone: grain, rust stains, grey and orange lichen, cracks
     for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '60,58,52' : '200,196,184'},${0.15 + r() * 0.3})`; g.beginPath(); g.arc(r() * w, r() * h, 0.8 + r() * 3.4, 0, 7); g.fill(); }
     for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, rr = 20 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, rr); const c = ['150,120,80', '80,76,66', '170,180,120', '220,170,60'][Math.floor(r() * 4)]; gr.addColorStop(0, `rgba(${c},${0.25 + r() * 0.2})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
@@ -124,7 +124,7 @@ export function buildWorld() {
   const scene = new THREE.Scene(), root = new THREE.Group(); scene.add(root);
   const sky = skyDome2(); scene.add(sky);
   scene.fog = new THREE.Fog('#ecd8ba', 70, 1100);
-  const hemi = new THREE.HemisphereLight('#c9dcf4', '#7d8a48', 1.25); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#c9dcf4', '#7d8a48', 1.7); scene.add(hemi);
   const key = new THREE.DirectionalLight('#ffd8a4', 5.4); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
   Object.assign(key.shadow.camera, {left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 420}); scene.add(key); scene.add(key.target);
   const anim = [], A = {}, chars = [], fx = makeFX(root);
