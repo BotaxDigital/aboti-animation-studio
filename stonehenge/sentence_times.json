@@ -1,0 +1,29 @@
+{
+ "total": 21.347,
+ "sentences": [
+  {
+   "i": 0,
+   "text": "Sekitar empat ribu lima ratus tahun lalu, di dataran Salisbury, Inggris, orang-orang mulai membangun lingkaran batu raksasa.",
+   "start": 0.0,
+   "end": 6.647
+  },
+  {
+   "i": 1,
+   "text": "Setiap batu seberat dua puluh lima ton, diseret berpuluh kilometer hanya dengan tali dan kayu.",
+   "start": 7.147,
+   "end": 12.009
+  },
+  {
+   "i": 2,
+   "text": "Lalu batu ditegakkan perlahan, dengan tuas, tali, dan tumpukan kayu.",
+   "start": 12.509,
+   "end": 16.428
+  },
+  {
+   "i": 3,
+   "text": "Hari ini, Stonehenge masih berdiri, menyambut matahari terbit.",
+   "start": 16.928,
+   "end": 20.347
+  }
+ ]
+}
