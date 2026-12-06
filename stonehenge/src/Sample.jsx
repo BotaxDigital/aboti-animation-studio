@@ -53,7 +53,7 @@ const Finish = {
         col = texture2D(tDiffuse, vUv);
         vec3 blur = (texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
                    + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb) * 0.25;
-        col.rgb = clamp(col.rgb + (col.rgb - blur) * sharp, 0.0, 1.0); }
+        col.rgb = max(col.rgb + clamp(col.rgb - blur, -0.08, 0.08) * sharp, 0.0); }
       { // HDR look: local tone mapping. A wide blurred luminance is the base layer (compressed, so shadows open up and highlights hold), the detail ratio is boosted.
         float L0 = dot(col.rgb, vec3(0.299, 0.587, 0.114)); float Lb = 0.0;
         for (int i = 0; i < 20; i++) { float a = float(i) * 2.39996; float r = 0.25 + 0.75 * sqrt(float(i) / 20.0); vec2 o = vec2(cos(a), sin(a)) * r * 46.0 * texel; Lb += min(dot(texture2D(tDiffuse, vUv + o).rgb, vec3(0.299, 0.587, 0.114)), 3.0); }
@@ -64,14 +64,30 @@ const Finish = {
       float v = smoothstep(0.85, 0.25, length(d)); col.rgb *= mix(1.0 - amount, 1.0, v);
       float l = dot(col.rgb, vec3(0.299, 0.587, 0.114));
       col.rgb = mix(vec3(l), col.rgb, 1.04 + 0.2 * smoothstep(0.1, 0.5, l));                     // rich, clear colour
-      col.rgb = (col.rgb - 0.5) * 1.06 + 0.5;                    // local tone mapping already carries the contrast
+      col.rgb = max((col.rgb - 0.18) * 1.06 + 0.18, 0.0);                    // local tone mapping already carries the contrast
       col.rgb *= mix(vec3(1.0, 1.0, 1.0), vec3(1.03, 1.0, 0.96), smoothstep(0.2, 0.8, l)); // cool shadows, warm highlights
       gl_FragColor = col; }`,
 };
 
 const TZ = 0.15; // radial zoom blur peaks right at the surface hand-off
 
-function Scene({t}) {
+// HDR10 output: scene-linear Rec.709 -> Rec.2020 -> PQ (SMPTE ST 2084). 1.0 in the scene is diffuse white = 203 nits; the sun and glints run far above it.
+const HDRPQ = {
+  uniforms: {tDiffuse: {value: null}, tN: {value: 0}},
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float tN; varying vec2 vUv;
+    vec3 pq(vec3 y){ vec3 p = pow(max(y, 0.0), vec3(0.1593017578125)); return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), vec3(78.84375)); }
+    void main(){
+      vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0);
+      c = c / (1.0 + max(c - 3.0, 0.0) / 5.0);                                     // soft shoulder: about 1000 nits at most
+      mat3 M = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956);   // Rec.709 -> Rec.2020 (column-major)
+      vec3 y = M * c * (203.0 / 10000.0);
+      vec3 e = pq(y);
+      float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + tN * 17.0) * 43758.5453);
+      gl_FragColor = vec4(e + (n - 0.5) / 255.0, 1.0); }`,
+};
+
+function Scene({t, hdr}) {
   const {gl, camera, size} = useThree();
   const W = useMemo(() => buildWorld(), []);
   const plan = useMemo(() => shotPlan(W.A, W.SC), [W]);
@@ -111,7 +127,7 @@ function Scene({t}) {
     composer.addPass(bokeh);
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(size.width / 2, size.height / 2), 0.34, 0.65, 0.9)); // sun glow on highlights
     const fin = new ShaderPass(Finish); fin.uniforms.tMask.value = maskRT.texture; fin.uniforms.texel.value = [1 / size.width, 1 / size.height]; composer.addPass(fin);
-    composer.addPass(new OutputPass());
+    const hp = new ShaderPass(HDRPQ); if (hdr) composer.addPass(hp); else composer.addPass(new OutputPass());
     composer.setPixelRatio(1);
     composer.setSize(size.width, size.height);
     // sky light + reflections for the physically based world: one environment map per location
@@ -127,8 +143,8 @@ function Scene({t}) {
       const tx = pmrem.fromScene(es, 0.02).texture; return tx;
     });
     pmrem.dispose();
-    return {composer, bokeh, fin, envs};
-  }, [gl, camera, size.width, size.height]);
+    return {composer, bokeh, fin, envs, hp};
+  }, [gl, camera, size.width, size.height, hdr]);
 
   useFrame(() => {
     const t = tRef.current;
@@ -210,13 +226,13 @@ function Scene({t}) {
     U.focus.value = p.distanceTo(l);
     U.aperture.value = 0.016; U.maxblur.value = 0.004;
     U.aspect.value = size.width / size.height;
-    post.fin.uniforms.zoom.value = zoom;
+    post.fin.uniforms.zoom.value = zoom; post.hp.uniforms.tN.value = t;
     post.composer.render();
   }, 1);
   return null;
 }
 
-export const Sample = () => {
+export const Sample = ({hdr = true}) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const t = frame / FPS;
@@ -224,7 +240,7 @@ export const Sample = () => {
     <AbsoluteFill style={{backgroundColor: '#f3ead6'}}>
       <ThreeCanvas width={width} height={height} camera={{fov: 80, near: 0.1, far: 600, position: [0, 5, 10]}}
         gl={{antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'}} dpr={1}>
-        <Scene t={t} />
+        <Scene t={t} hdr={hdr} />
       </ThreeCanvas>
     </AbsoluteFill>
   );

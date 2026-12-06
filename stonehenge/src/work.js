@@ -34,7 +34,7 @@ export function makeFX(root) {
   // a shovel: a clod of sand thrown in an arc onto the target heap once per stroke
   const toss = (c, {rate, at, hand = 1, target, n = 12, colors = ['#e4c48e', '#d6b07a', '#c99d66'], flight = 0.7, on = () => true}) => ems.push({c, on, target, kind: 'toss', rate, at, hand, n, colors, flight});
   // a rope between a hand and a point on the load
-  const rope = (c, end, {hand = 1, color = '#b89a6a', r = 0.035, on = () => true} = {}) => {
+  const rope = (c, end, {hand = 1, color = '#8f7650', r = 0.02, on = () => true} = {}) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 6), new THREE.MeshStandardMaterial({color, roughness: 0.9})); m.castShadow = true; root.add(m);
     ropes.push({c, end, hand, m, on});
   };

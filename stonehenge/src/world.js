@@ -4,7 +4,7 @@ import {paintTex, MAT, initMats, M, B, C, toon, painted, rng} from './kit.js';
 import {makeCharacter} from './char.js';
 import {makeFX} from './work.js';
 import {TOTAL, S, ramp, ease} from './timing.js';
-import {buildScenes, HOLES} from './scenes.js';
+import {buildScenes, HOLES, HAUL} from './scenes.js';
 
 export const SHOT_T = [0, TOTAL];
 export const LOC = [0];
@@ -13,6 +13,7 @@ export const LOOK = [
   {key: '#ffd8a4', ki: 5.4, sky: '#3f86d6', skyBot: '#f6dcb4', fog: '#ecd8ba', hemiS: '#c9dcf4', hemiG: '#7d8a48', hi: 1.7, near: 70, far: 1100},
 ];
 export const STORM = LOOK[0];
+const DAWN = {key: '#ffae66', ki: 4.6, sky: '#5b86c2', skyBot: '#ffbf8a', fog: '#f4c79b', hemiS: '#a9b6d6', hemiG: '#7d7a48', hi: 1.5, near: 70, far: 1100};
 export const WIND = {value: 0};
 export const mats = {};
 
@@ -79,6 +80,9 @@ function skyDome2() {
         vec3 c = mix(bot, top, pow(k, 0.75));
         float sd = max(dot(d, normalize(sun)), 0.0);
         c += vec3(1.0, 0.72, 0.4) * (pow(sd, 6.0) * 0.2 + pow(sd, 24.0) * 0.3);
+        float lowK = smoothstep(0.34, 0.08, normalize(sun).y);
+        c += vec3(1.0, 0.56, 0.26) * (pow(sd, 12.0) * 0.55 + pow(sd, 80.0) * 1.3 + pow(sd, 700.0) * 1.8) * lowK;
+        c += vec3(0.9, 0.45, 0.25) * 0.35 * lowK * smoothstep(0.35, 0.0, d.y) * smoothstep(-0.2, 0.3, sd);
         vec2 q = d.xz / (d.y + 0.22) * 0.9 + vec2(uT * 0.004, 0.0);
         float cl = smoothstep(0.52, 0.8, fbm(q * 1.6) * 0.9 + fbm(q * 4.0) * 0.25) * smoothstep(0.02, 0.2, d.y);
         vec3 cc = mix(vec3(0.82, 0.84, 0.9), vec3(1.0, 0.86, 0.66), pow(sd, 3.0) + 0.25);
@@ -127,7 +131,7 @@ export function buildWorld() {
   const key = new THREE.DirectionalLight('#ffd8a4', 5.4); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
   Object.assign(key.shadow.camera, {left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 420}); scene.add(key); scene.add(key.target);
   const anim = [], A = {}, chars = [], fx = makeFX(root);
-  anim.push((t) => { WIND.value = t; });
+  anim.push((t) => { WIND.value = t; const d = SC_.sunDir(t); sky.material.uniforms.sun.value.set(d[0], d[1], d[2]).normalize(); });
   const person = (o, p, parent = root) => { const c = makeCharacter(o); c.root.position.set(p[0], p.length > 3 || p[1] !== 0 ? p[1] : gy(p[0], p[2]), p[2]); parent.add(c.root); chars.push(c); return c; };
 
   // terrain: three nested patches (fine around the site, coarse far away); stone holes are cut into the height field itself
@@ -141,21 +145,20 @@ export function buildWorld() {
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({map: mats.TURF.map, bumpMap: mats.TURF.bumpMap, bumpScale: 3, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po})); m.receiveShadow = true; root.add(m); };
     patch(1800, 150, -0.1, 2); patch(260, 220, -0.04, 1); patch(70, 280, 0, 0); }
   // the haul track: a trodden chalk ribbon
-  const trackPts = [[40, -16], [28, -16], [10, -17], [-14, -18], [-36, -22]];
+  const trackPts = HAUL;
   { const crv = new THREE.CatmullRomCurve3(trackPts.map(([x, z]) => V3(x, 0, z))), seg = 70, wd = 2.4, pos = [], uv = [], idx = [];
     for (let i = 0; i <= seg; i++) { const u = i / seg, p = crv.getPoint(u), tg = crv.getTangent(u), nx = -tg.z, nz = tg.x; for (const s of [-1, 1]) { pos.push(p.x + nx * wd * s, gy(p.x + nx * wd * s, p.z + nz * wd * s) + 0.04, p.z + nz * wd * s); uv.push(i * 0.4, s < 0 ? 0 : 1); } if (i < seg) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const tm = mats.TRACK.clone(); tm.alphaMap = (() => { const c = document.createElement('canvas'); c.width = 8; c.height = 64; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#000'); gr.addColorStop(0.3, '#fff'); gr.addColorStop(0.7, '#fff'); gr.addColorStop(1, '#000'); x.fillStyle = gr; x.fillRect(0, 0, 8, 64); return new THREE.CanvasTexture(c); })();
     const tr = new THREE.Mesh(g, tm); tr.receiveShadow = true; root.add(tr); }
-  A.trackAt = (x) => { // z of the track centre at a given x
-    const pts = trackPts; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if ((x <= a[0] && x >= b[0])) return a[1] + (b[1] - a[1]) * (a[0] - x) / (a[0] - b[0]); } return -17; };
+  const trkS = new THREE.CatmullRomCurve3(trackPts.map(([x, z]) => V3(x, 0, z))).getSpacedPoints(120), nearTrack = (x, z, r) => trkS.some((p) => Math.hypot(p.x - x, p.z - z) < r);
 
   // meadow
-  const KEEP = [[10.5, 10.1, 6.5], [-14, 4, 5.5], [8, 2, 3]];   // work zones kept short-cut
-  const clear = (x, z) => { for (const [cx, cz, rr] of KEEP) if (Math.hypot(x - cx, z - cz) < rr) return true; const tz = A.trackAt(x); if (x < 42 && x > -38 && Math.abs(z - tz) < 2.9) return true; if (x > -24 && x < 26 && Math.abs(z - tz - 1.2) < 6 ) return true; return false; };
+  const KEEP = [[10.5, 10.1, 6.5], [-14, 4, 5.5], [5, -1.5, 5.5], [24, -17, 8]];   // work zones kept short-cut
+  const clear = (x, z) => { for (const [cx, cz, rr] of KEEP) if (Math.hypot(x - cx, z - cz) < rr) return true; if (nearTrack(x, z, 2.9)) return true; if (Math.abs(Math.hypot(x, z) - 14.56) < 1.6) return true; return false; };
   const scatterTufts = (geo, area, n, seed, scale, trim, only) => { const r = rng(seed), [x0, x1, z0, z1] = area; const mat = new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.85, side: THREE.DoubleSide}); windify(mat, 'grass');
     const im = new THREE.InstancedMesh(geo, mat, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3(), cl = new THREE.Color(); let c = 0;
-    for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (only ? !clear(x, z) : clear(x, z)) continue; if (trim && trim(x, z)) continue; const s = scale * (0.7 + r() * 0.7); p.set(x, gy(x, z) - 0.02, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.8 + r() * 0.6), s);
+    for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (only ? !clear(x, z) : clear(x, z)) continue; if (trim && trim(x, z)) continue; const s = scale * (0.7 + r() * 0.7); p.set(x, gy(x, z) - 0.02, z); e.set(0, r() * 6.28, 0); q.setFromEuler(e); sc.set(s, s * (0.5 + r() * 0.3), s);
       im.setMatrixAt(c, m4.compose(p, q, sc)); const v = 0.66 + r() * 0.34; im.setColorAt(c, cl.setRGB(v * (0.95 + r() * 0.15), v, v * (0.85 + r() * 0.3))); c++; }
     im.count = c; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im; };
   const tg1 = tuftGeo(12, 31), tg2 = tuftGeo(9, 32);
@@ -174,9 +177,10 @@ export function buildWorld() {
   // oaks near the site, framing the shots
   { const r = rng(62); for (const [x, z, s] of [[-34, 26, 1.7], [-44, -6, 1.5], [36, 30, 1.6], [42, -14, 1.8], [-8, -48, 1.6], [20, -46, 1.4], [52, 8, 1.3]]) leafy(root, anim, r, x, z, s); }
 
+  const SC_ = {sunDir: (t) => SC.sunDir(t)};
   const SC = buildScenes({root, anim, person, fx, V3, mats, gy, A, chars});
   const post = [fx.update];
-  return {scene, root, sky, key, hemi, anim, chars, A, post, mood: () => ({storm: 0, dawn: 0}), sunDir: () => [SUN.x * 100, SUN.y * 100, SUN.z * 100], DAWN: LOOK[0], SC};
+  return {scene, root, sky, key, hemi, anim, chars, A, post, mood: SC.mood, sunDir: SC.sunDir, DAWN, SC};
 }
 
 // ---------- camera plan ----------

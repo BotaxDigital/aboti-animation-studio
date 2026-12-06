@@ -1,29 +1,155 @@
 {
- "total": 21.347,
+ "total": 114.031,
  "sentences": [
   {
    "i": 0,
    "text": "Sekitar empat ribu lima ratus tahun lalu, di dataran Salisbury, Inggris, orang-orang mulai membangun lingkaran batu raksasa.",
    "start": 0.0,
-   "end": 6.647
+   "end": 7.177
   },
   {
    "i": 1,
-   "text": "Setiap batu seberat dua puluh lima ton, diseret berpuluh kilometer hanya dengan tali dan kayu.",
-   "start": 7.147,
-   "end": 12.009
+   "text": "Mereka tidak punya besi atau mesin, hanya tangan, tali, dan kayu.",
+   "start": 7.717,
+   "end": 12.31
   },
   {
    "i": 2,
-   "text": "Lalu batu ditegakkan perlahan, dengan tuas, tali, dan tumpukan kayu.",
-   "start": 12.509,
-   "end": 16.428
+   "text": "Lubang untuk batu digali dengan beliung dari tanduk rusa.",
+   "start": 12.919,
+   "end": 16.009
   },
   {
    "i": 3,
-   "text": "Hari ini, Stonehenge masih berdiri, menyambut matahari terbit.",
-   "start": 16.928,
-   "end": 20.347
+   "text": "Batu besar yang disebut sarsen diambil dari bukit sekitar dua puluh lima kilometer jauhnya.",
+   "start": 16.591,
+   "end": 21.632
+  },
+  {
+   "i": 4,
+   "text": "Satu batu beratnya rata-rata dua puluh lima ton.",
+   "start": 22.175,
+   "end": 25.243
+  },
+  {
+   "i": 5,
+   "text": "Batu itu diletakkan di atas kereta luncur kayu.",
+   "start": 25.812,
+   "end": 28.46
+  },
+  {
+   "i": 6,
+   "text": "Puluhan orang menariknya dengan tali dari serat tanaman.",
+   "start": 29.045,
+   "end": 31.913
+  },
+  {
+   "i": 7,
+   "text": "Di bawahnya, batang kayu bulat dipakai sebagai rol, dipindahkan dari belakang ke depan.",
+   "start": 32.506,
+   "end": 37.792
+  },
+  {
+   "i": 8,
+   "text": "Perjalanannya sangat lambat, tapi mereka tidak berhenti.",
+   "start": 38.396,
+   "end": 42.205
+  },
+  {
+   "i": 9,
+   "text": "Batu biru yang lebih kecil bahkan dibawa dari Wales, sekitar dua ratus empat puluh kilometer jauhnya.",
+   "start": 42.764,
+   "end": 48.339
+  },
+  {
+   "i": 10,
+   "text": "Sesampainya di lokasi, batu diseret sampai ke tepi lubang.",
+   "start": 48.898,
+   "end": 52.369
+  },
+  {
+   "i": 11,
+   "text": "Lalu rangka kayu didirikan di atas lubang itu.",
+   "start": 52.934,
+   "end": 55.539
+  },
+  {
+   "i": 12,
+   "text": "Tali diikat ke ujung batu, dan puluhan orang menariknya bersama-sama.",
+   "start": 56.118,
+   "end": 60.252
+  },
+  {
+   "i": 13,
+   "text": "Perlahan, batu terangkat dan miring ke arah lubang.",
+   "start": 60.878,
+   "end": 64.051
+  },
+  {
+   "i": 14,
+   "text": "Tuas dan kayu penyangga menahan agar batu tidak meluncur.",
+   "start": 64.672,
+   "end": 67.898
+  },
+  {
+   "i": 15,
+   "text": "Akhirnya, batu berdiri tegak di dalam lubangnya.",
+   "start": 68.488,
+   "end": 71.684
+  },
+  {
+   "i": 16,
+   "text": "Lubang diisi kembali dengan batu kapur dan tanah, lalu dipadatkan.",
+   "start": 72.268,
+   "end": 76.274
+  },
+  {
+   "i": 17,
+   "text": "Batu demi batu berdiri, membentuk lingkaran besar.",
+   "start": 76.845,
+   "end": 80.26
+  },
+  {
+   "i": 18,
+   "text": "Di atasnya, batu lintel dipasang melintang.",
+   "start": 80.896,
+   "end": 83.698
+  },
+  {
+   "i": 19,
+   "text": "Lintel diangkat sedikit demi sedikit di atas tumpukan kayu.",
+   "start": 84.279,
+   "end": 87.683
+  },
+  {
+   "i": 20,
+   "text": "Sambungan batunya dibuat pas, dengan tonjolan dan lubang seperti pada kayu.",
+   "start": 88.234,
+   "end": 92.776
+  },
+  {
+   "i": 21,
+   "text": "Seluruh pekerjaan berlangsung dalam beberapa tahap, selama ratusan tahun.",
+   "start": 93.355,
+   "end": 97.954
+  },
+  {
+   "i": 22,
+   "text": "Lingkaran ini menghadap matahari terbit di hari terpanjang dalam setahun.",
+   "start": 98.52,
+   "end": 102.526
+  },
+  {
+   "i": 23,
+   "text": "Hari ini, Stonehenge masih berdiri, dan banyak orang datang melihatnya.",
+   "start": 103.13,
+   "end": 107.772
+  },
+  {
+   "i": 24,
+   "text": "Karya tangan manusia, yang bertahan setelah ribuan tahun.",
+   "start": 108.361,
+   "end": 112.431
   }
  ]
 }
