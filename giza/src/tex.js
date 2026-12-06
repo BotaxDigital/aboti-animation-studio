@@ -43,11 +43,11 @@ export function sandTextures() {
 }
 
 // ---------- limestone: pale, pitted, layered, with chisel marks ----------
-export function limestoneTextures(base = '#e1cfa6') {
+export function limestoneTextures(base = '#e1cfa6', layers = 1) {
   const n = makeNoise(21, 32), n2 = makeNoise(22, 64), W = 1024, A = rgbOf(base), D = rgbOf('#b79e72'), L = rgbOf('#f3e6c6');
   const [c1] = paint(W, W, (x, y) => {
     const layer = Math.sin(y * 70 + fbm2(n, x * 4, y * 4, 3) * 6) * 0.5 + 0.5, lo = fbm2(n, x * 6, y * 6, 4), pit = n2(x * 90, y * 90);
-    let col = mix(A, D, Math.min(1, Math.max(0, (lo - 0.4) * 2.2))); col = mix(col, L, layer * 0.2);
+    let col = mix(A, D, Math.min(1, Math.max(0, (lo - 0.4) * 2.2))); col = mix(col, L, layer * 0.2 * layers);
     if (pit > 0.8) col = mix(col, D, (pit - 0.8) * 3.5); const f = 0.93 + n2(x * 300, y * 300) * 0.14; return [col[0] * f, col[1] * f, col[2] * f]; });
   const [c2] = paint(W, W, (x, y) => { const pit = n2(x * 90, y * 90), v = fbm2(n, x * 6, y * 6, 4) * 0.6 + (pit > 0.8 ? 0.0 : 0.25) + n2(x * 300, y * 300) * 0.15; const q = Math.min(255, v * 255); return [q, q, q]; });
   return {map: toTex(c1), bump: toTex(c2, {srgb: false})};
@@ -80,7 +80,7 @@ export function jarTexture() {
 
 // ---------- rubble / mud-brick ramp ----------
 export function rubbleTextures() {
-  const n = makeNoise(61, 32), n2 = makeNoise(62, 64), W = 1024, A = rgbOf('#cbb58a'), B = rgbOf('#9b8460'), Cc = rgbOf('#e2d1a8');
+  const n = makeNoise(61, 32), n2 = makeNoise(62, 64), W = 1024, A = rgbOf('#c4a977'), B = rgbOf('#93794f'), Cc = rgbOf('#d6bf8e');
   const [c1] = paint(W, W, (x, y) => { const lo = fbm2(n, x * 12, y * 12, 5), k = n2(x * 70, y * 70); let col = mix(A, B, lo); col = mix(col, Cc, k > 0.7 ? 0.5 : 0); const f = 0.9 + n2(x * 250, y * 250) * 0.2; return [col[0] * f, col[1] * f, col[2] * f]; });
   const [c2] = paint(W, W, (x, y) => { const v = Math.min(255, (fbm2(n, x * 12, y * 12, 5) * 0.7 + n2(x * 70, y * 70) * 0.3) * 255); return [v, v, v]; });
   return {map: toTex(c1), bump: toTex(c2, {srgb: false})};

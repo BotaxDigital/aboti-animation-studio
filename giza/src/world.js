@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import {sandTextures, limestoneTextures, blockWallTextures, rubbleTextures, woodTextures, weaveTexture, jarTexture, linenTexture, rng, globalNoise, fbm2} from './tex.js';
 
-export const PY = {cx: 64, cz: -118, half: 55, top: 30, ch: 1.0, slope: 55 / 70};   // pyramid under construction
+export const PY = {cx: 40, cz: -232, half: 55, top: 30, full: 70, ch: 1.0, slope: 55 / 70};
+export const RAMP = {x: 49, z0: -50, len: 150, h: 29, w: 14};
+export const rampH = (z) => Math.max(0, Math.min(RAMP.h, (RAMP.z0 - z) / RAMP.len * RAMP.h));   // pyramid under construction
 export const QUARRY = [-11.2, -3.6];
-export const TRACK = [[-2.5, 3.5], [0.4, -2.0], [5.2, -9.2], [11.8, -17.5], [19.5, -26.5], [28.2, -36], [38, -46], [49, -56]];
+export const TRACK = [[-2.5, 3.5], [0.4, -2.0], [5.2, -9.2], [11.8, -17.5], [19.5, -26.5], [28.2, -36], [38, -43], [46, -49]];
 
-export function terrainH(x, z) { const r = Math.hypot(x - 30, z + 30); const k = Math.min(1, Math.max(0, (r - 170) / 140)); if (k <= 0) return 0; return k * k * (fbm2(globalNoise, x * 0.012, z * 0.012, 3) * 30 - 6); }
+export function terrainH(x, z) { const r = Math.hypot(x - 40, z + 130); const k = Math.min(1, Math.max(0, (r - 300) / 160)); if (k <= 0) return 0; return k * k * (fbm2(globalNoise, x * 0.012, z * 0.012, 3) * 30 - 6); }
 
 function blockGeo(w, h, d, tile = 2) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -51,24 +53,33 @@ export function buildWorld() {
   const wallM = new THREE.MeshStandardMaterial({map: bw.map, bumpMap: bw.bump, bumpScale: 3, roughness: 0.92});
   const caseT = limestoneTextures('#f2e8cf'); const caseM = new THREE.MeshStandardMaterial({map: caseT.map, bumpMap: caseT.bump, bumpScale: 1, roughness: 0.7});
   const pyr = new THREE.Group(); pyr.position.set(PY.cx, 0, PY.cz); scene.add(pyr);
-  const N = Math.round(PY.top / PY.ch);
+  const N = Math.round(PY.full / PY.ch); const courses = [];
   for (let k = 0; k < N; k++) { const y0 = k * PY.ch, half = PY.half - (y0 + PY.ch * 0.5) * PY.slope, s = half * 2;
-    const mat = wallM.clone(); mat.color.setScalar(0.86 + (Math.sin(k * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.2); const m = new THREE.Mesh(blockGeo(s + (((k * 7919) % 5) - 2) * 0.35, PY.ch, s + (((k * 104729) % 5) - 2) * 0.35, 2), mat); m.position.y = y0 + PY.ch / 2; m.castShadow = k > 22; m.receiveShadow = true; pyr.add(m); }
-  // working top: laid block, and a staging platform
-  const topHalf = PY.half - PY.top * PY.slope;
-  for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(blockGeo(1.5, 1, 1, 2), wallM); b.position.set((R() - 0.5) * topHalf * 1.4, PY.top + 0.5, (R() - 0.5) * topHalf * 1.4); b.rotation.y = R() * 0.1; pyr.add(b); }
+    const mat = wallM.clone(); mat.color.setScalar(0.86 + (Math.sin(k * 12.9898) * 43758.5453 % 1 + 1) % 1 * 0.2);
+    const m = new THREE.Mesh(blockGeo(s + (((k * 7919) % 5) - 2) * 0.35, PY.ch, s + (((k * 104729) % 5) - 2) * 0.35, 2), mat); m.position.y = y0 + PY.ch / 2; m.castShadow = k > 22; m.receiveShadow = true; pyr.add(m); courses.push(m); }
+  // finished casing: a smooth white pyramid that is revealed from the foot upward with a clipping plane, and the gold capstone
+  const cT = limestoneTextures('#f6eed8', 0); cT.map.repeat.set(10, 10); cT.bump.repeat.set(10, 10);
+  const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.01);
+  const caseM2 = new THREE.MeshStandardMaterial({map: cT.map, bumpMap: cT.bump, bumpScale: 0.8, roughness: 0.55, clippingPlanes: [clip], side: THREE.DoubleSide});
+  const casing = new THREE.Mesh(new THREE.ConeGeometry(PY.half * 1.4142 + 0.4, PY.full + 0.4, 4, 1, true).rotateY(Math.PI / 4), caseM2); casing.position.y = PY.full / 2 + 0.2; casing.castShadow = true; casing.receiveShadow = true; casing.visible = false; pyr.add(casing);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.2 * 1.4142, 4.4, 4).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({color: '#ffcf55', roughness: 0.22, metalness: 1.0, emissive: '#ff9a1a', emissiveIntensity: 0.28})); cap.position.y = PY.full - 0.5; cap.scale.setScalar(0.0001); cap.castShadow = true; pyr.add(cap);
+  // working top: laid block and the staging area
+  const topHalf = PY.half - PY.top * PY.slope; const topBlocks = [];
+  const topY = PY.top;
+  const topLs = limestoneTextures('#e6d5ac'); const topM = new THREE.MeshStandardMaterial({map: topLs.map, bumpMap: topLs.bump, bumpScale: 2.2, roughness: 0.85});
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const b = new THREE.Mesh(blockGeo(1.76, 1.0, 1.55, 2), topM); b.position.set(-8 + i * 1.78, topY + 0.5, -4 + j * 1.57); b.castShadow = b.receiveShadow = true; b.userData.topBlock = true; pyr.add(b); }
 
   // ---- ramp up the front-right face (rubble and mud brick), packed earth
   const rb = rubbleTextures(); rb.map.repeat.set(1, 1);
   const rampM = new THREE.MeshStandardMaterial({map: rb.map, bumpMap: rb.bump, bumpScale: 3, roughness: 1});
-  const rl = 96, rh = PY.top - 1.0, rwid = 14; const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(rl, 0); sh.lineTo(rl, rh); sh.lineTo(0, 0);
+  const rl = RAMP.len, rh = RAMP.h, rwid = RAMP.w; const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(rl, 0); sh.lineTo(rl, rh); sh.lineTo(0, 0);
   const rg = new THREE.ExtrudeGeometry(sh, {depth: rwid, bevelEnabled: false}); const ruv = rg.attributes.uv; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, ruv.getX(i) / 8, ruv.getY(i) / 8);
-  const ramp = new THREE.Mesh(rg, rampM); ramp.rotation.y = Math.PI / 2; ramp.position.set(PY.cx + 14, 0, PY.cz + PY.half - (PY.top - 1) * PY.slope + rl);
+  const ramp = new THREE.Mesh(rg, rampM); ramp.rotation.y = Math.PI / 2; ramp.position.set(RAMP.x - rwid / 2, 0, RAMP.z0);
   ramp.castShadow = true; ramp.receiveShadow = true; scene.add(ramp);
 
   // ---- a second, finished pyramid far away in the haze
-  const far = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4, 1).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({color: '#cdb68a', roughness: 0.95, flatShading: true})); far.scale.set(95, 135, 95); far.position.set(-190, 67, -430); far.rotation.y = 0.05; scene.add(far);
-  const far2 = far.clone(); far2.scale.set(60, 80, 60); far2.position.set(-310, 40, -380); scene.add(far2);
+  const far = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4, 1).rotateY(Math.PI / 4), new THREE.MeshStandardMaterial({color: '#cdb68a', roughness: 0.95, flatShading: true})); far.scale.set(95, 135, 95); far.position.set(-230, 67, -620); far.rotation.y = 0.05; scene.add(far);
+  const far2 = far.clone(); far2.scale.set(60, 80, 60); far2.position.set(-380, 40, -560); scene.add(far2);
 
   // ---- quarry: pale bedrock floor, the block being cut, stacks of finished blocks, tools
   const ls = limestoneTextures('#d9c79b'); ls.map.repeat.set(3, 3); ls.bump.repeat.set(3, 3);
@@ -79,7 +90,7 @@ export function buildWorld() {
   const blockA = stone(1.5, 0.85, 1.0, QUARRY[0], 0.1 + 0.425, QUARRY[1]);
   // stacks of cut blocks behind
   [[-17.5, -9.5, 3], [-15.4, -9.2, 2], [-19.8, -8.8, 1], [-8.6, -11.2, 2]].forEach(([x, z, n], i) => { for (let r = 0; r < n; r++) for (let c = 0; c < n - r; c++) stone(1.4, 0.8, 0.95, x + c * 1.5 + r * 0.75, 0.1 + 0.4 + r * 0.8, z, (R() - 0.5) * 0.05); });
-  stone(1.3, 0.75, 0.9, -6.2, 0.475, -6.5, 0.3); stone(1.2, 0.7, 0.9, -15.5, 0.45, -3.4, -0.2);
+  stone(1.3, 0.75, 0.9, -6.2, 0.475, -6.5, 0.3);
   // chips and rubble around the cut
   const chipG = new THREE.IcosahedronGeometry(1, 0), chipI = new THREE.InstancedMesh(chipG, new THREE.MeshStandardMaterial({color: '#d8c391', roughness: 0.9, flatShading: true}), 420); chipI.castShadow = chipI.receiveShadow = true;
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pp = new THREE.Vector3();
@@ -106,9 +117,9 @@ export function buildWorld() {
 
   // ---- hauling track: packed sand strip with wooden sleepers
   const tc = new THREE.CatmullRomCurve3(TRACK.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); const tlen = tc.getLength();
-  const sleeperG = new THREE.BoxGeometry(2.1, 0.08, 0.22), sleeperM = new THREE.MeshStandardMaterial({map: wt.map, roughness: 0.9, color: '#c6a475'});
+  const sleeperG = new THREE.BoxGeometry(2.1, 0.1, 0.28), sleeperM = new THREE.MeshStandardMaterial({map: wt.map, roughness: 0.9, color: '#c6a475'});
   const nS = Math.floor(tlen / 1.15), sl = new THREE.InstancedMesh(sleeperG, sleeperM, nS); sl.castShadow = sl.receiveShadow = true;
-  for (let i = 0; i < nS; i++) { const u = (i + 0.5) / nS, p = tc.getPointAt(u), tg2 = tc.getTangentAt(u); pp.set(p.x, 0.02, p.z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(tg2.x, tg2.z) + Math.PI / 2 + (R() - 0.5) * 0.05); sc.set(1, 1, 1); sl.setMatrixAt(i, mm.compose(pp, q, sc)); }
+  for (let i = 0; i < nS; i++) { const u = (i + 0.5) / nS, p = tc.getPointAt(u), tg2 = tc.getTangentAt(u); pp.set(p.x, 0.05, p.z); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(tg2.x, tg2.z) + Math.PI / 2 + (R() - 0.5) * 0.05); sc.set(1, 1, 1); sl.setMatrixAt(i, mm.compose(pp, q, sc)); }
   scene.add(sl);
   // darker packed-sand strip along the track
   const strip = []; for (let i = 0; i <= 120; i++) { const u = i / 120, p = tc.getPointAt(u), t2 = tc.getTangentAt(u), nx = t2.z, nz = -t2.x; strip.push([p.x + nx * 1.6, p.z + nz * 1.6, p.x - nx * 1.6, p.z - nz * 1.6]); }
@@ -116,9 +127,9 @@ export function buildWorld() {
   const stripM = new THREE.Mesh(sgeo, new THREE.MeshStandardMaterial({color: '#a97e48', roughness: 1, transparent: true, opacity: 0.5, depthWrite: false})); stripM.receiveShadow = true; scene.add(stripM);
 
   // ---- pebbles, rocks and tufts of dry scrub scattered on the sand
-  const peb = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({roughness: 0.9, flatShading: true}), 5200); peb.castShadow = false; peb.receiveShadow = true;
+  const peb = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({roughness: 0.9, flatShading: true}), 9000); peb.castShadow = false; peb.receiveShadow = true;
   const col = new THREE.Color(); const pal = ['#8d7a5f', '#a68f6c', '#6e5d49', '#c2ab82', '#7e6c52', '#d1bd96'];
-  for (let i = 0; i < 5200; i++) { const x = (R() - 0.5) * 130 - 8, z = (R() - 0.5) * 120 - 20, s = 0.012 + Math.pow(R(), 4) * 0.12; pp.set(x, s * 0.35, z); e.set(R() * 6, R() * 6, R() * 6); q.setFromEuler(e); sc.set(s * (0.7 + R() * 0.8), s * 0.6, s * (0.7 + R() * 0.8)); peb.setMatrixAt(i, mm.compose(pp, q, sc)); col.set(pal[Math.floor(R() * pal.length)]).multiplyScalar(0.85 + R() * 0.3); peb.setColorAt(i, col); }
+  for (let i = 0; i < 9000; i++) { const x = (R() - 0.5) * 190 + 10, z = (R() - 0.5) * 170 - 45, s = 0.012 + Math.pow(R(), 4) * 0.12; pp.set(x, s * 0.35, z); e.set(R() * 6, R() * 6, R() * 6); q.setFromEuler(e); sc.set(s * (0.7 + R() * 0.8), s * 0.6, s * (0.7 + R() * 0.8)); peb.setMatrixAt(i, mm.compose(pp, q, sc)); col.set(pal[Math.floor(R() * pal.length)]).multiplyScalar(0.85 + R() * 0.3); peb.setColorAt(i, col); }
   scene.add(peb);
   const bigR = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color: '#b09a74', roughness: 0.95, flatShading: true}), 70); bigR.castShadow = bigR.receiveShadow = true;
   for (let i = 0; i < 70; i++) { const x = (R() - 0.5) * 120 - 5, z = (R() - 0.5) * 110 - 25; const s = 0.15 + Math.pow(R(), 2.5) * 0.7; if (Math.hypot(x - QUARRY[0], z - QUARRY[1]) < 9) { pp.set(100, -9, 100); } else pp.set(x, s * 0.3, z); e.set(R() * 6, R() * 6, R() * 6); q.setFromEuler(e); sc.set(s * 1.2, s * 0.7, s); bigR.setMatrixAt(i, mm.compose(pp, q, sc)); }
@@ -128,5 +139,5 @@ export function buildWorld() {
   for (let i = 0; i < 900; i++) { const cx = (R() - 0.5) * 120 - 5, cz = (R() - 0.5) * 110 - 25; if (Math.hypot(cx - QUARRY[0], cz - QUARRY[1]) < 8) { pp.set(100, -9, 100); } else pp.set(cx, 0, cz); e.set((R() - 0.5) * 0.7, R() * 6.28, (R() - 0.5) * 0.7); q.setFromEuler(e); const sca = 0.5 + R() * 0.9; sc.set(sca, sca, sca); scrub.setMatrixAt(i, mm.compose(pp, q, sc)); }
   scene.add(scrub);
 
-  return {scene, key, hemi, sky, SUN, tc, tlen, wallM, rockM, jarG, jarM, wt, blockA};
+  return {scene, key, hemi, sky, SUN, tc, tlen, wallM, rockM, jarG, jarM, wt, blockA, courses, casing, cap, clip, ramp, pyr, topY};
 }

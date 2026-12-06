@@ -36,7 +36,7 @@ function Scene({t, dbg}) {
   const S = useMemo(() => buildStory(), []);
   const tRef = useRef(t); tRef.current = t;
   const post = useMemo(() => {
-    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.05; gl.setPixelRatio(1);
+    gl.localClippingEnabled = true; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.05; gl.setPixelRatio(1);
     const rt = new THREE.WebGLRenderTarget(size.width, size.height, {type: THREE.HalfFloatType, samples: 4});
     const composer = new EffectComposer(gl, rt);
     composer.addPass(new RenderPass(S.scene, camera));
@@ -56,9 +56,9 @@ function Scene({t, dbg}) {
     camera.position.copy(p); camera.up.set(0, 1, 0); camera.lookAt(l); camera.fov = 52; camera.near = 0.1; camera.far = 4000; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     S.update(t); S.bill(camera);
     // the sun's shadow box follows the subject; wider when the camera is far away
-    const d = p.distanceTo(l), ext = d > 40 ? 70 : d > 14 ? 34 : 17; const sd = S.W.SUN, K = S.W.key; const c = l.clone(); const tx = 4 * ext / 2048 * 2; c.x = Math.round(c.x / tx) * tx; c.z = Math.round(c.z / tx) * tx; c.y = 0;
+    const d = p.distanceTo(l), ext = d > 200 ? 160 : d > 60 ? 80 : d > 25 ? 40 : 18; const sd = S.sunDir(t), K = S.W.key; const c = l.clone(); const tx = 4 * ext / 2048 * 2; c.x = Math.round(c.x / tx) * tx; c.z = Math.round(c.z / tx) * tx; c.y = l.y;
     const SCm = K.shadow.camera; if (SCm.right !== ext) { SCm.left = SCm.bottom = -ext; SCm.right = SCm.top = ext; SCm.updateProjectionMatrix(); }
-    K.target.position.copy(c); K.position.copy(c).addScaledVector(sd, 120); K.target.updateMatrixWorld();
+    K.target.position.copy(c); K.position.copy(c).addScaledVector(sd, 250); K.shadow.camera.far = 600; K.target.updateMatrixWorld();
     S.W.sky.position.copy(camera.position);
     post.composer.render();
   }, 1);

@@ -119,6 +119,10 @@ export function makeHuman(o = {}) {
   const cuM = new THREE.MeshStandardMaterial({color: '#c06a3e', roughness: 0.32, metalness: 0.85});
   const cs = mk(new THREE.BoxGeometry(0.018, 0.3, 0.012), cuM, chisel); cs.position.y = 0.15; const ct = mk(new THREE.BoxGeometry(0.026, 0.03, 0.006), cuM, chisel); ct.position.y = -0.003;
 
+  const board = new THREE.Group(); board.visible = false; body.add(board);
+  const bd = mk(new THREE.BoxGeometry(0.34, 0.012, 0.26), std('#a9794a', 0.8), board); const pap = mk(new THREE.BoxGeometry(0.3, 0.004, 0.22), std('#f1e6c2', 0.9), board); pap.position.y = 0.008;
+  for (let k = 0; k < 5; k++) { const ln = mk(new THREE.BoxGeometry(0.22 - (k % 2) * 0.05, 0.002, 0.006), std('#2a1a14', 0.8), board, {cast: false}); ln.position.set(-0.03, 0.011, -0.07 + k * 0.035); }
+  const pole = mk(new THREE.CylinderGeometry(0.03, 0.036, 1, 10), new THREE.MeshStandardMaterial({map: woodTextures('#9a6c3c').map, roughness: 0.85}), root); pole.visible = false;
   const bp = new THREE.Vector3();
   const phase = (seed * 0.6180339) % 1;
   const out = {mouth: new V3(), jarTilt: 0, tip: new V3(), shortfall: 0};
@@ -156,7 +160,7 @@ export function makeHuman(o = {}) {
     // hauling a rope: strong forward lean, short heavy steps, both hands on the rope (world grips given in P.grip[0..1])
     pull(P) { const Lc = 1.0, duty = 0.66, a = Lc * duty / 2, phi = P.s / (Lc * SC) + phase * 0.12, c = Math.cos(2 * Math.PI * phi), s = Math.sin(2 * Math.PI * phi);
       const f0 = gaitFoot(phi, a, duty, 0.075), f1 = gaitFoot(phi + 0.5, a, duty, 0.075);
-      const heave = 0.5 + 0.5 * Math.cos(4 * Math.PI * phi);
+      const heave = 0.5 + 0.5 * Math.cos(4 * Math.PI * phi); const sl = P.slope || 0; f0.y += f0.z * sl; f1.y += f1.z * sl;
       S.pelH = 0.905 - 0.03 * heave; S.pelZ = 0.07; S.pelX = 0.02 * s; S.pelYaw = -0.06 * c; S.pelRoll = -0.03 * s;
       S.pitch = 0.4 + 0.045 * heave; S.twist = 0.07 * c; S.side = 0.025 * s; S.hp = -0.34; S.hy = 0.0;
       S.foot[0] = {x: 0.11, y: f0.y, z: f0.z, yaw: 0.14, pitch: f0.pitch}; S.foot[1] = {x: -0.11, y: f1.y, z: f1.z, yaw: -0.14, pitch: f1.pitch};
@@ -177,6 +181,19 @@ export function makeHuman(o = {}) {
       const dir = tmp.hint.set(0, -0.45 + 0.95 * raise, 0.89 - 0.35 * raise).normalize();
       S.hand[1].copy(headP).addScaledVector(dir, -0.23); S.hint[0].set(0.5, -0.7, -0.3); S.hint[1].set(-0.5, -0.7, -0.3);
       S.held = {mallet: {pos: S.hand[1].clone(), dir: dir.clone()}, chisel: {tip: tip.clone(), axis: axis.clone()}}; out.hit = hit; out.strike = u; out.tip.copy(tip); },
+
+    // writing on a papyrus board while squatting (the scribe)
+    write(P) { const t = P.t; S.pelH = 0.44 + 0.004 * Math.sin(t * 1.4 + ph()); S.pelZ = -0.2; S.pitch = 0.62; S.twist = -0.08; S.side = 0.03; S.hp = 0.3;
+      S.foot[0] = {x: 0.2, y: 0, z: 0.08, yaw: 0.5, pitch: 0}; S.foot[1] = {x: -0.2, y: 0, z: 0.0, yaw: -0.5, pitch: 0}; S.kneeHint[0].set(0.5, 0, 1); S.kneeHint[1].set(-0.5, 0, 1);
+      const J = tmp.A.set(-0.04, 0.6, 0.34); const stroke = Math.sin(t * 2.4 + ph()) * 0.5 + 0.5, line = (Math.floor((t * 0.3 + phase) % 1 * 5)) * 0.01;
+      S.hand[0].set(-0.1, 0.55, 0.34).add(new V3(0, 0.01 * Math.sin(t * 1.1), 0)); S.hand[1].set(0.07 + 0.06 * stroke, 0.66 + 0.012 * Math.sin(t * 9), 0.37 + line - 0.03 * Math.sin(t * 2.4 + ph() + 1));
+      S.held = {board: {pos: J.clone()}}; S.hint[0].set(-0.6, -0.6, -0.3); S.hint[1].set(0.6, -0.6, -0.3);
+      const dz = tmp.hd.set(0.0, -0.45, 0.4); P.lookL = null; S.hy = -0.1; S.hp = 0.55; },
+
+    // heave on a lever: both hands on the pole (world grips), body drops into the push. P.push 0..1
+    lever(P) { const p = P.push || 0; S.pelH = 0.82 - 0.07 * p; S.pelZ = 0.02 + 0.03 * p; S.pitch = 0.26 + 0.3 * p; S.twist = 0.05; S.side = 0.03 * p; S.hp = -0.18 - 0.2 * p; S.hy = 0;
+      S.foot[0] = {x: 0.17, y: 0, z: 0.22, yaw: 0.15, pitch: 0}; S.foot[1] = {x: -0.15, y: 0, z: -0.2, yaw: -0.15, pitch: 0}; S.kneeHint[0].set(0.1, 0, 1); S.kneeHint[1].set(-0.1, 0, 1);
+      S.hand[0].copy(P.gripL); S.hand[1].copy(P.gripR); S.hint[0].set(0.6, -0.6, -0.25); S.hint[1].set(-0.6, -0.6, -0.25); },
 
     // standing on the sledge, pouring water from a jar held in both hands. P.tilt = jar tilt (rad)
     pour(P) { const t = P.t, tl = P.tilt || 0, sway = Math.sin(t * 2.1 + ph()) * 0.005;
@@ -236,6 +253,7 @@ export function makeHuman(o = {}) {
     const swing = (feetPos[0].z + feetPos[1].z) * 0.5; kiltG.position.copy(C0).add(tmp.v.set(0, 0.035, 0).applyQuaternion(Qp)); kiltG.quaternion.copy(Qp).multiply(qx.setFromAxisAngle(ax, -swing * 0.35 + S.pitch * 0.25));
     kf.rotation.x = 0.16 + Math.max(0, feetPos[0].z - feetPos[1].z) * 0.2 + Math.max(0, -(feetPos[0].z - feetPos[1].z)) * 0.0;
     // held objects
+    board.visible = !!(S.held && S.held.board); if (board.visible) { board.position.copy(S.held.board.pos); board.rotation.set(-0.85, 0, 0.1); }
     jar.visible = !!(S.held && S.held.jar); mallet.visible = !!(S.held && S.held.mallet); chisel.visible = !!(S.held && S.held.chisel);
     if (S.held && S.held.jar) { jar.position.copy(S.held.jar.pos); jar.quaternion.copy(S.held.jar.q); }
     if (S.held && S.held.mallet) { const m = S.held.mallet; mallet.position.copy(m.pos); mallet.quaternion.setFromUnitVectors(Y, m.dir); mallet.position.addScaledVector(m.dir, -0.0); }
@@ -247,6 +265,7 @@ export function makeHuman(o = {}) {
     root.position.set(Pm.x, Pm.y || 0, Pm.z); root.rotation.y = Pm.heading; root.updateMatrixWorld(true);
     reset(); S.world = false; out.shortfall = 0; out.hit = 0; Pm.mode = Pm.mode || 'stand';
     if (Pm.mode === 'pull') { Pm.gripL = root.worldToLocal(Pm.gripW[0].clone()); Pm.gripR = root.worldToLocal(Pm.gripW[1].clone()); }
+    if (Pm.mode === 'lever') { Pm.gripL = root.worldToLocal(Pm.gripW[0].clone()); Pm.gripR = root.worldToLocal(Pm.gripW[1].clone()); }
     if (Pm.mode === 'chisel') Pm.tipL = root.worldToLocal(Pm.tipW.clone());
     if (Pm.lookW) Pm.lookL = root.worldToLocal(Pm.lookW.clone()); else Pm.lookL = null;
     (MODES[Pm.mode] || MODES.stand)(Pm);
@@ -254,5 +273,5 @@ export function makeHuman(o = {}) {
     root.updateMatrixWorld(true);
     return out;
   }
-  return {root, update, out, SC, phase, parts: P, state: S, handLocal: (i) => P.hand[i].position};
+  return {root, update, out, SC, phase, pole, parts: P, state: S, handLocal: (i) => P.hand[i].position};
 }
