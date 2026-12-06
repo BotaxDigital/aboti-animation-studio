@@ -6,6 +6,7 @@ import {makeCharacter} from './char.js';
 import {makeFX} from './work.js';
 import {TOTAL, S, ramp, ease} from './timing.js';
 import {buildScenes} from './scenes.js';
+import {buildScenes2} from './scenes2.js';
 
 export const SHOT_T = [0, TOTAL];
 export const LOC = [0];
@@ -153,6 +154,8 @@ export function buildWorld() {
     for (let x = -100; x <= 100; x += 2.4) { post(x, 66); const b = M(B(2.4, 2.4, 0.06), mats.PLANK, [x + 1.2, 1.3, 66], [0, 0, 0], {hull: 0.01, edges: false}); root.add(b); } }
   initTimber(root);
   const SC = buildScenes({root, anim, person, fx, V3, mats, PITS, tree});
+  buildScenes2({root, anim, person, fx, V3, mats, PITS});
+  for (let i = 0; i < anim.length; i++) { const f0 = anim[i]; anim[i] = (...a) => { try { f0(...a); } catch (e) { console.error('ANIMERR', i, e.message); } }; }
   const post = [fx.update];
   return {scene, root, sky, key, hemi, anim, chars, A, post, mood: () => ({storm: 0, dawn: 0}), sunDir: () => [-58, 92, 52], DAWN: LOOK[0], SC};
 }
@@ -192,3 +195,4 @@ export function pathU(s, t) {
 }
 export function shotAt() { return 0; }
 export {ease};
+

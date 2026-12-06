@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {M, B, C, toon, painted, MAT, textTex, rng, banner, paintTex, barrel, crate} from './kit.js';
 import {wheelbarrow} from './props.js';
 import {wordTime, ramp, ease} from './timing.js';
+import {holds2} from './scenes2.js';
 
 export function buildScenes(X) {
   const {root, anim, person, fx, V3, mats, PITS, tree} = X;
@@ -133,7 +134,7 @@ export function buildScenes(X) {
   // ---------- camera holds (absolute times from the voice) ----------
   const holds = (S, chain) => {
     const st = (i) => S[i].start, en = (i) => S[i].end;
-    return chain([{t: 0, h: 1.0, p: [-36.5, 4.4, 43.5], l: [-31.0, -2.2, 28.5], r: 0.012}], [
+    const keys = chain([{t: 0, h: 1.0, p: [-36.5, 4.4, 43.5], l: [-31.0, -2.2, 28.5], r: 0.012}], [
       [3.3, [-28.5, -1.9, 33.8], [-34.0, -2.4, 29.4], 0, 1.5],                 // 0: first pit: down among the diggers
       [5.0, [-29.0, -1.7, 31.4], [-29.6, -2.5, 24.6]],                          //    the pickers at the clay face
       [7.5, [-25.5, -0.6, 26.2], [-26.2, -1.9, 33.0]],                          //    barrow men on the ramp
@@ -144,6 +145,7 @@ export function buildScenes(X) {
       [18.2, [9.0, 2.0, 64.0], [-1.3, 1.9, 52.0], 0, 1.0],                     // 2: Eiffel and his engineers
       [20.9, [-6.6, 2.1, 61.0], [2.2, 1.6, 52.0]],
     ]);
+    return holds2(chain, keys);
   };
   return {holds};
 }
