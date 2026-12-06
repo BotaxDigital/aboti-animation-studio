@@ -20,7 +20,7 @@ const hash = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), sc = new V3(), pp = new V3();
 const GAP = 1.4, NP = 6, FRONT_S = 2.65;
 export const SPEED = 0.52;
-const T_FIN = 95.0;      // time-lapse of the finished pyramid starts here
+const T_FIN = S[15].start;      // time-lapse of the finished pyramid starts here
 
 export function buildStory() {
   const W = buildWorld(); const {scene, wallM, jarG, jarM} = W;
@@ -62,7 +62,7 @@ export function buildStory() {
     }
     const NDU = pourer ? 70 : 40;
     const dust = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: dustT, transparent: true, depthWrite: false, opacity: 0.42}), NDU); dust.frustumCulled = false; all.add(dust);
-    const POUR0 = 37.2, POUR1 = 56;       // the jar tilts while sentence 6-7 are spoken
+    const POUR0 = S[6].start - 1.2, POUR1 = S[7].end + 3.7;       // the jar tilts while sentence 6-7 are spoken
     const tiltAt = (t) => 1.42 * sm((t - POUR0) / 1.6) * (1 - sm((t - POUR1) / 1.6));
     const ctl = {pathAt, sledgeS, sledge, pour, info: {}};
     ctl.update = (t, kW) => {
@@ -181,12 +181,12 @@ export function buildStory() {
     const kNow = 30 + 40 * sm((t - T_FIN) / 4.2);
     W.courses.forEach((m, k) => { const f = clamp(kNow - k, 0, 1); m.visible = f > 0.001; m.scale.y = Math.max(f, 0.001); m.position.y = (k + (f * 0.5)) * PY.ch; });
     topBlocks.forEach((b) => { b.visible = kNow < 30.3; });
-    const tC = 99.4; W.casing.visible = t > tC - 0.1; W.clip.constant = PY.full * sm((t - tC) / 4.6) + 0.02;
+    const tC = S[16].start + 0.1; W.casing.visible = t > tC - 0.1; W.clip.constant = PY.full * sm((t - tC) / 4.6) + 0.02;
     const capK = sm((t - (tC + 4.0)) / 1.4); W.cap.scale.setScalar(Math.max(capK, 0.0001)); W.cap.material.emissiveIntensity = 0.25 + 0.5 * capK;
     W.ramp.scale.y = Math.max(0.0001, 1 - sm((t - (tC + 0.5)) / 3.0)); W.ramp.visible = W.ramp.scale.y > 0.001;
     info.short = Math.max(sh, A.info.short || 0, B.info.short || 0);
     // the sun: a little lower and warmer as the time-lapse reaches its end
-    sunK = sm((t - 100) / 14);
+    sunK = sm((t - (S[16].start + 0.7)) / 14);
   }
   const topBlocks = W.pyr.children.filter((c) => c.userData.topBlock);
   let sunK = 0; const info = {short: 0};
