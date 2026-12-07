@@ -6,6 +6,8 @@ import {groundTextures, limestoneTextures, blockWallTextures, woodTextures, weav
 
 export const RING = {cz: -52, a: 60, b: 48, depth: 6, th: 8.5, attic: 7, N: 63};
 export const ringPt = (psi) => [RING.a * Math.sin(psi), RING.cz + RING.b * Math.cos(psi)];
+export const BOWL = {J: 12, a0: 30, b0: 18, h0: 1.2, dh: 1.25};
+export const bowlRing = (j) => { const ia = RING.a - RING.depth * 0.9, ib = RING.b - RING.depth * 0.9, f = (j + 1) / BOWL.J; return {a: BOWL.a0 + (ia - BOWL.a0) * f, b: BOWL.b0 + (ib - BOWL.b0) * f, h: BOWL.h0 + j * BOWL.dh}; };
 export const ringH = (tier) => tier < 3 ? RING.th : RING.attic;
 export const tierY = (tier) => tier * RING.th;
 export const TOP_Y = 2 * RING.th;      // working level: top of the second tier
@@ -85,10 +87,11 @@ export function buildWorld() {
   // seating bowl (stepped solid rings) and arena floor
   const bowl = new THREE.Group(); scene.add(bowl);
   { const st = limestoneTextures('#d7c7a0', 0); st.map.repeat.set(3, 3); st.bump.repeat.set(3, 3); const stM = new THREE.MeshStandardMaterial({map: st.map, bumpMap: st.bump, bumpScale: 1.2, roughness: 0.9});
-    const ia = RING.a - RING.depth * 0.9, ib = RING.b - RING.depth * 0.9; const J = 12;
-    for (let j = J - 1; j >= 0; j--) { const f = 0.5 + 0.5 * (j + 1) / J, a = 30 + (ia - 30) * (j + 1) / J, b = 18 + (ib - 18) * (j + 1) / J, h = 1.2 + j * 1.25; const e = new THREE.Shape(); for (let i = 0; i <= 72; i++) { const th = i / 72 * Math.PI * 2; const x = a * Math.cos(th), z = b * Math.sin(th); i ? e.lineTo(x, z) : e.moveTo(x, z); }
-      const g = new THREE.ExtrudeGeometry(e, {depth: h, bevelEnabled: false, curveSegments: 1}); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, stM); m.position.set(0, 0, RING.cz); m.castShadow = m.receiveShadow = true; bowl.add(m); }
-    const af = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: '#d9c18c', roughness: 1})); af.scale.set(30, 1, 18); af.position.set(0, 0.2, RING.cz); af.receiveShadow = true; bowl.add(af); }
+    const J = BOWL.J; const ringMs = [new THREE.MeshStandardMaterial({color: '#e4d6b4', roughness: 0.9}), new THREE.MeshStandardMaterial({color: '#bfae88', roughness: 0.9})];
+    for (let j = J - 1; j >= 0; j--) { const {a, b, h} = bowlRing(j); const e = new THREE.Shape(); for (let i = 0; i <= 72; i++) { const th = i / 72 * Math.PI * 2; const x = a * Math.cos(th), z = b * Math.sin(th); i ? e.lineTo(x, z) : e.moveTo(x, z); }
+      if (j > 0) { const p = bowlRing(j - 1), hl = new THREE.Path(); for (let i = 0; i <= 72; i++) { const th = (72 - i) / 72 * Math.PI * 2; const x = p.a * Math.cos(th), z = p.b * Math.sin(th); i ? hl.lineTo(x, z) : hl.moveTo(x, z); } e.holes.push(hl); }
+      const g = new THREE.ExtrudeGeometry(e, {depth: h, bevelEnabled: false, curveSegments: 1}); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, ringMs[j % 2]); m.position.set(0, 0, RING.cz); m.castShadow = m.receiveShadow = true; bowl.add(m); }
+    const af = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({color: '#bfa56f', roughness: 1})); af.scale.set(30, 1, 18); af.position.set(0, 0.2, RING.cz); af.receiveShadow = true; bowl.add(af); }
 
   // ---- stacks of travertine blocks, timber, amphorae, ropes
   const ls = limestoneTextures('#dccaa2'); const stoneM = new THREE.MeshStandardMaterial({map: ls.map, bumpMap: ls.bump, bumpScale: 2.2, roughness: 0.85});

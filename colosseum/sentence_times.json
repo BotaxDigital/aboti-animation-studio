@@ -1,29 +1,107 @@
 {
- "total": 20.047,
+ "total": 113.366,
  "sentences": [
   {
    "i": 0,
    "text": "Hampir dua ribu tahun lalu, Roma membangun Colosseum.",
    "start": 0.0,
-   "end": 3.602
+   "end": 3.974
   },
   {
    "i": 1,
-   "text": "Balok travertin diangkat dengan derek roda injak, digerakkan para pekerja yang berjalan di dalamnya.",
-   "start": 4.152,
-   "end": 10.789
+   "text": "Kaisar Vespasianus memulainya sekitar tahun tujuh puluh dua Masehi, di bekas danau istana Kaisar Nero.",
+   "start": 5.124,
+   "end": 12.508
   },
   {
    "i": 2,
-   "text": "Setiap balok dikunci klem besi di sambungannya.",
-   "start": 11.339,
-   "end": 14.497
+   "text": "Bangunan ini menjulang empat tingkat, dengan delapan puluh lengkungan di setiap lantainya.",
+   "start": 13.658,
+   "end": 19.517
   },
   {
    "i": 3,
+   "text": "Batu travertin dipotong dari tambang di Tivoli, sekitar tiga puluh kilometer dari Roma.",
+   "start": 20.667,
+   "end": 27.104
+  },
+  {
+   "i": 4,
+   "text": "Balok-balok itu diangkut dengan gerobak kayu, lewat jalan khusus menuju lokasi.",
+   "start": 28.254,
+   "end": 34.111
+  },
+  {
+   "i": 5,
+   "text": "Di lokasi, balok diangkat dengan derek roda injak, digerakkan para pekerja yang berjalan di dalamnya.",
+   "start": 35.261,
+   "end": 42.731
+  },
+  {
+   "i": 6,
+   "text": "Berkat katrol, tenaga beberapa orang cukup untuk mengangkat balok seberat beberapa ton.",
+   "start": 43.881,
+   "end": 50.382
+  },
+  {
+   "i": 7,
+   "text": "Setiap balok dikunci klem besi di sambungannya.",
+   "start": 51.532,
+   "end": 54.98
+  },
+  {
+   "i": 8,
+   "text": "Totalnya, sekitar tiga ratus ton besi dipakai sebagai klem.",
+   "start": 56.13,
+   "end": 60.721
+  },
+  {
+   "i": 9,
+   "text": "Di bagian dalam, beton dan batu bata menopang lengkung dan tribun.",
+   "start": 61.871,
+   "end": 66.562
+  },
+  {
+   "i": 10,
+   "text": "Tiap tingkat punya gaya tiang sendiri: Doria, Ionia, lalu Korintus.",
+   "start": 67.712,
+   "end": 73.215
+  },
+  {
+   "i": 11,
+   "text": "Ribuan tukang batu, tukang kayu, dan pengrajin bekerja berdampingan.",
+   "start": 74.365,
+   "end": 79.606
+  },
+  {
+   "i": 12,
    "text": "Hanya delapan tahun, dan arena lima puluh ribu penonton pun berdiri.",
-   "start": 15.047,
-   "end": 19.447
+   "start": 80.756,
+   "end": 85.669
+  },
+  {
+   "i": 13,
+   "text": "Kaisar Titus meresmikannya pada tahun delapan puluh, dengan pesta yang berlangsung seratus hari.",
+   "start": 86.819,
+   "end": 93.652
+  },
+  {
+   "i": 14,
+   "text": "Penonton masuk lewat delapan puluh pintu, dan bisa keluar dalam hitungan menit.",
+   "start": 94.802,
+   "end": 100.412
+  },
+  {
+   "i": 15,
+   "text": "Hampir dua ribu tahun kemudian, Colosseum masih berdiri.",
+   "start": 101.562,
+   "end": 105.963
+  },
+  {
+   "i": 16,
+   "text": "Karya tangan manusia, yang bertahan sampai hari ini.",
+   "start": 107.113,
+   "end": 110.966
   }
  ]
 }
