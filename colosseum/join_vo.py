@@ -1,6 +1,6 @@
 import wave, json, struct, sys
 lines=open('vo_lines.txt').read().strip().split('\n'); n=len(lines)
-gaps=[1.15]*(n-1)
+gaps=[2.4]*(n-1)
 t=0.0; out=[]; frames=b''
 for i,l in enumerate(lines):
     w=wave.open(f's{i}.wav'); p=w.getparams(); d=w.readframes(w.getnframes()); w.close()
